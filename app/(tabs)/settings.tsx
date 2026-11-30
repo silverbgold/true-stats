@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { isDemo } from '../../src/api';
 import { LANGS, useI18n } from '../../src/i18n';
@@ -19,6 +20,12 @@ export default function SettingsScreen() {
       <Card>
         <Text style={styles.optionText}>{isDemo ? t.demoData : t.liveData}</Text>
       </Card>
+
+      <Link href="/credits" asChild>
+        <Pressable style={styles.option}>
+          <Text style={styles.optionText}>{t.photoCredits} ›</Text>
+        </Pressable>
+      </Link>
 
       <Text style={ui.section}>{t.about}</Text>
       <Card>

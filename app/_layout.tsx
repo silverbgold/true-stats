@@ -19,6 +19,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="league/[code]" options={{ title: '' }} />
         <Stack.Screen name="team/[league]/[id]" options={{ title: '' }} />
+        <Stack.Screen name="credits" options={{ title: '' }} />
+        <Stack.Screen name="player/[league]/[id]" options={{ title: '' }} />
       </Stack>
       </FavoritesProvider>
     </I18nProvider>

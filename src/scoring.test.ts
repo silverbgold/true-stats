@@ -1,33 +1,62 @@
 // Run: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { playerPoints, rankPlayers, rankTeams, teamPoints } from './scoring.ts';
-import type { Scorer, TableRow } from './types.ts';
+import { rankPlayers, rankTeams, scorePlayer, teamPoints } from './scoring.ts';
+import type { PlayerLine, Position, TableRow } from './types.ts';
 
 const team = { id: 1, name: 'Club' };
-const sc = (id: number, goals: number, penalties: number, assists: number, playedMatches: number): Scorer => ({
-  player: { id, name: `P${id}` },
-  team,
-  goals,
-  penalties,
-  assists,
-  playedMatches,
+const zero = {
+  matches: 0, starts: 0, minutes: 0, goals: 0, penGoals: 0, assists: 0, shotsOnTarget: 0, bigChances: 0, keyPasses: 0,
+  passes: 0, passesTotal: 0, crosses: 0, carries: 0, tackles: 0, interceptions: 0, clearances: 0, blocks: 0, recoveries: 0,
+  duelsWon: 0, duelsLost: 0, saves: 0, cleanSheets: 0, conceded: 0, penSaved: 0, yellow: 0, red: 0, wins: 0, draws: 0, losses: 0,
+};
+const line = (id: number, position: Position, stats: Partial<PlayerLine>): PlayerLine => ({
+  id, name: `P${id}`, team, position, ...zero, ...stats,
 });
 
-test('player points: 10 per non-penalty goal, 5 per penalty, 7 per assist', () => {
-  assert.deepEqual(playerPoints(sc(1, 10, 2, 4, 14)), { nonPenaltyGoals: 8, penaltyGoals: 2, assists: 4, points: 118 });
-  assert.equal(playerPoints({ ...sc(2, 3, 0, 0, 5), penalties: null, assists: null }).points, 30);
+test('every stat category counts, and the parts add up to the total', () => {
+  const s = scorePlayer(
+    line(1, 'FWD', {
+      minutes: 900, goals: 10, penGoals: 2, shotsOnTarget: 20, assists: 3, bigChances: 2, keyPasses: 10,
+      passes: 200, passesTotal: 240, crosses: 4, carries: 12, tackles: 5, interceptions: 3, blocks: 1, clearances: 4,
+      recoveries: 8, duelsWon: 40, duelsLost: 30, wins: 6, draws: 2, losses: 2, yellow: 2, red: 1, cleanSheets: 3, conceded: 9,
+    }),
+  );
+  assert.deepEqual(s.byCategory, {
+    attack: 8 * 10 + 2 * 5 + 20, // 110
+    creation: 3 * 7 + 2 * 3 + 10, // 37
+    passing: 10 - 1 + 2 + 3, // 200×0.05 − 40×0.025 + 4×0.5 + 12×0.25 = 14
+    defence: 5 + 3 + 1 + 2 + 2 + 10 - 3, // 20
+    goalkeeping: 0, // a forward's clean sheets and goals conceded don't count
+    results: 18 + 2 - 2, // 18
+    discipline: -4 - 5, // -9
+  });
+  assert.equal(s.total, 110 + 37 + 14 + 20 + 18 - 9);
+  assert.equal(s.per90, Math.round((s.total / 900) * 90 * 10) / 10);
+  assert.equal(Math.round(s.items.reduce((sum, i) => sum + i.subtotal, 0) * 10) / 10, s.total);
 });
 
-test('players rank by points, then points per match, then non-penalty goals', () => {
-  const ranked = rankPlayers([sc(1, 5, 0, 0, 10), sc(2, 6, 0, 0, 12), sc(3, 5, 0, 0, 8), sc(4, 2, 0, 3, 9)]);
-  assert.deepEqual(ranked.map((r) => r.scorer.player.id), [2, 3, 1, 4]);
-  assert.deepEqual(ranked.map((r) => r.rank), [1, 2, 3, 4]);
+test('clean sheets and goals conceded depend on position', () => {
+  const stats = { cleanSheets: 10, conceded: 20, saves: 50, penSaved: 1 };
+  assert.equal(scorePlayer(line(1, 'GK', stats)).byCategory.goalkeeping, 50 + 5 + 40 - 10);
+  assert.equal(scorePlayer(line(2, 'DEF', stats)).byCategory.goalkeeping, 50 + 5 + 20 - 10);
+  assert.equal(scorePlayer(line(3, 'MID', stats)).byCategory.goalkeeping, 50 + 5);
 });
 
-test('exact ties share a rank', () => {
-  const ranked = rankPlayers([sc(1, 5, 0, 1, 10), sc(2, 5, 0, 1, 10), sc(3, 1, 0, 0, 10)]);
-  assert.deepEqual(ranked.map((r) => r.rank), [1, 1, 3]);
+test('players rank by points, then points per 90; exact ties share a rank', () => {
+  const ranked = rankPlayers([
+    line(1, 'FWD', { goals: 5, minutes: 900 }),
+    line(2, 'MID', { goals: 5, minutes: 450 }),
+    line(3, 'DEF', { goals: 6, minutes: 900 }),
+    line(4, 'GK', { goals: 5, minutes: 900 }),
+  ]);
+  assert.deepEqual(ranked.map((r) => r.line.id), [3, 2, 1, 4]);
+  assert.deepEqual(ranked.map((r) => r.rank), [1, 2, 3, 3]);
+});
+
+test('position filter ranks within that position', () => {
+  const ranked = rankPlayers([line(1, 'FWD', { goals: 9 }), line(2, 'DEF', { goals: 1 }), line(3, 'DEF', { goals: 2 })], 'DEF');
+  assert.deepEqual(ranked.map((r) => [r.line.id, r.rank]), [[3, 1], [2, 2]]);
 });
 
 const row = (id: number, playedGames: number, points: number, goalDifference: number): TableRow => ({

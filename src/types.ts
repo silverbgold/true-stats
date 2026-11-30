@@ -65,3 +65,53 @@ export type TeamProfile = {
   fixtures: Match[]; // soonest first
   squad: SquadPlayer[];
 };
+
+export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
+
+/** One player's season in one league, as published by scripts/build-stats.mjs. */
+export type PlayerLine = {
+  id: number;
+  name: string;
+  team: Team;
+  position: Position;
+  photo?: string;
+  credit?: { author: string; license: string; page: string }; // set for Wikimedia photos
+  matches: number;
+  starts: number;
+  minutes: number;
+  goals: number;
+  penGoals: number;
+  assists: number;
+  shotsOnTarget: number;
+  bigChances: number;
+  keyPasses: number;
+  passes: number; // accurate
+  passesTotal: number;
+  crosses: number; // accurate
+  carries: number; // progressive
+  tackles: number; // won
+  interceptions: number;
+  clearances: number;
+  blocks: number;
+  recoveries: number;
+  duelsWon: number;
+  duelsLost: number;
+  saves: number;
+  cleanSheets: number;
+  conceded: number;
+  penSaved: number;
+  yellow: number;
+  red: number;
+  wins: number;
+  draws: number;
+  losses: number;
+};
+
+export type LeagueFile = {
+  league: string;
+  season: number;
+  generatedAt: string;
+  source: string;
+  matches: number;
+  players: PlayerLine[];
+};

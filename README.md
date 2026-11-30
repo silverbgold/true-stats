@@ -10,7 +10,7 @@ First launch target: **Brasileirão 2027**, alongside the top European leagues.
 | --- | --- |
 | Matches | Recent results, live and upcoming matches across all leagues, filterable by league |
 | Leagues | Brasileirão, Premier League, LaLiga, Champions League, Serie A, Bundesliga, Ligue 1, Primeira Liga, Eredivisie: table, matches, top scorers |
-| Ranking | **Players**: per-league leaderboard, points from a published formula (non-penalty goal 10, penalty goal 5, assist 7), with each row's sum shown. **World teams**: every club in every league on one table: (points per game × 20 + goal difference per game × 10) × published league strength |
+| Ranking | **Players**: per league and position, scored on every main stat (attack, creation, passing, defence, goalkeeping, results, discipline). Each row shows its category points; tap a player for the full stat × points breakdown. **World teams**: every club on one table: (points per game × 20 + goal difference per game × 10) × published league strength |
 | Settings | Language (pt / en / es, defaults to the phone's language) and data source |
 
 ## Run it
@@ -32,9 +32,17 @@ git add web demo 404.html && git commit -m "Update website" && git push
 
 ## Data
 
-Live scores, tables and player stats come from ESPN's public soccer feeds (`src/espn.ts`); no API key is needed. ESPN's feeds are unofficial and its terms restrict commercial use, so a licensed provider is needed before launch. The adapter is the only file that would change.
+Live scores, tables and team pages come straight from ESPN's public soccer feeds (`src/espn.ts`); no API key is needed. ESPN's feeds are unofficial and its terms restrict commercial use, so a licensed provider is needed before launch.
 
-The Matches screen works like FotMob: a day picker, a Favorites card (teams you star in a league table), then one collapsible card per league, with favorite leagues first. Live scores refresh every 30 seconds.
+**Player stats** come from a data job, `scripts/build-stats.mjs`. For every league it reads every squad, every player's season stats, and the line-ups of every finished match (for each player's wins, draws and losses), then writes `data/<league>.json`, published with the website. Photos: ESPN headshots where they exist, otherwise Wikimedia Commons photos matched on name **and** date of birth, with credits shown in the app. It is run by hand for now:
+
+```bash
+node scripts/build-stats.mjs        # all leagues, a few minutes
+node scripts/build-stats.mjs BSA    # one league
+git add data && git commit -m "Update player stats" && git push
+```
+
+The Matches screen works like FotMob: a day picker, a Favorites card (teams you star), then one collapsible card per league, with favorite leagues first. Live scores refresh every 30 seconds. Tap any team for its profile.
 
 ## Caching proxy and firewall
 

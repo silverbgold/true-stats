@@ -1,48 +1,89 @@
 // True Stats scoring: the published formulas behind every leaderboard.
 // Everything here is deliberately simple and additive so that anyone can
 // recompute a row by hand from the stats shown next to it.
-import type { Scorer, TableRow } from './types';
+import type { PlayerLine, Position, TableRow } from './types';
 
 // ---------- Players (ranked within one league) ----------
+//
+// Every main stat earns or costs points. A player's score is the plain sum of
+// (stat × points) over the rules below, so every number can be checked by hand.
 
-export const PLAYER_POINTS = {
-  nonPenaltyGoal: 10,
-  penaltyGoal: 5,
-  assist: 7,
-} as const;
+export type Category = 'attack' | 'creation' | 'passing' | 'defence' | 'goalkeeping' | 'results' | 'discipline';
+export const CATEGORIES: Category[] = ['attack', 'creation', 'passing', 'defence', 'goalkeeping', 'results', 'discipline'];
 
-export type PlayerRank = {
-  rank: number;
-  scorer: Scorer;
-  matches: number;
-  nonPenaltyGoals: number;
-  penaltyGoals: number;
-  assists: number;
-  points: number;
-  pointsPerMatch: number;
+export type Rule = {
+  key: string; // also the translation key for its label
+  category: Category;
+  value: (p: PlayerLine) => number;
+  points: (pos: Position) => number;
 };
 
-export function playerPoints(sc: Scorer) {
-  const penaltyGoals = sc.penalties ?? 0;
-  const nonPenaltyGoals = Math.max(sc.goals - penaltyGoals, 0);
-  const assists = sc.assists ?? 0;
-  const points =
-    nonPenaltyGoals * PLAYER_POINTS.nonPenaltyGoal + penaltyGoals * PLAYER_POINTS.penaltyGoal + assists * PLAYER_POINTS.assist;
-  return { nonPenaltyGoals, penaltyGoals, assists, points };
+const flat = (pts: number) => () => pts;
+
+export const PLAYER_RULES: Rule[] = [
+  { key: 'npGoals', category: 'attack', value: (p) => Math.max(p.goals - p.penGoals, 0), points: flat(10) },
+  { key: 'penGoals', category: 'attack', value: (p) => p.penGoals, points: flat(5) },
+  { key: 'shotsOnTarget', category: 'attack', value: (p) => p.shotsOnTarget, points: flat(1) },
+  { key: 'assists', category: 'creation', value: (p) => p.assists, points: flat(7) },
+  { key: 'bigChances', category: 'creation', value: (p) => p.bigChances, points: flat(3) },
+  { key: 'keyPasses', category: 'creation', value: (p) => p.keyPasses, points: flat(1) },
+  { key: 'passes', category: 'passing', value: (p) => p.passes, points: flat(0.05) },
+  { key: 'missedPasses', category: 'passing', value: (p) => Math.max(p.passesTotal - p.passes, 0), points: flat(-0.025) },
+  { key: 'crosses', category: 'passing', value: (p) => p.crosses, points: flat(0.5) },
+  { key: 'carries', category: 'passing', value: (p) => p.carries, points: flat(0.25) },
+  { key: 'tackles', category: 'defence', value: (p) => p.tackles, points: flat(1) },
+  { key: 'interceptions', category: 'defence', value: (p) => p.interceptions, points: flat(1) },
+  { key: 'blocks', category: 'defence', value: (p) => p.blocks, points: flat(1) },
+  { key: 'clearances', category: 'defence', value: (p) => p.clearances, points: flat(0.5) },
+  { key: 'recoveries', category: 'defence', value: (p) => p.recoveries, points: flat(0.25) },
+  { key: 'duelsWon', category: 'defence', value: (p) => p.duelsWon, points: flat(0.25) },
+  { key: 'duelsLost', category: 'defence', value: (p) => p.duelsLost, points: flat(-0.1) },
+  { key: 'saves', category: 'goalkeeping', value: (p) => p.saves, points: flat(1) },
+  { key: 'penSaved', category: 'goalkeeping', value: (p) => p.penSaved, points: flat(5) },
+  { key: 'cleanSheets', category: 'goalkeeping', value: (p) => p.cleanSheets, points: (pos) => (pos === 'GK' ? 4 : pos === 'DEF' ? 2 : 0) },
+  { key: 'conceded', category: 'goalkeeping', value: (p) => p.conceded, points: (pos) => (pos === 'GK' || pos === 'DEF' ? -0.5 : 0) },
+  { key: 'wins', category: 'results', value: (p) => p.wins, points: flat(3) },
+  { key: 'draws', category: 'results', value: (p) => p.draws, points: flat(1) },
+  { key: 'losses', category: 'results', value: (p) => p.losses, points: flat(-1) },
+  { key: 'yellow', category: 'discipline', value: (p) => p.yellow, points: flat(-2) },
+  { key: 'red', category: 'discipline', value: (p) => p.red, points: flat(-5) },
+];
+
+export type ScoreItem = { rule: Rule; value: number; points: number; subtotal: number };
+export type PlayerScore = {
+  total: number;
+  per90: number;
+  byCategory: Record<Category, number>;
+  items: ScoreItem[];
+};
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Subtotals are rounded to 0.1 first, so the printed parts always add up to the printed total. */
+export function scorePlayer(p: PlayerLine): PlayerScore {
+  const items = PLAYER_RULES.map((rule) => {
+    const value = rule.value(p);
+    const points = rule.points(p.position);
+    return { rule, value, points, subtotal: r1(value * points) };
+  });
+  const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+  items.forEach((i) => (byCategory[i.rule.category] = r1(byCategory[i.rule.category] + i.subtotal)));
+  const total = r1(CATEGORIES.reduce((sum, c) => sum + byCategory[c], 0));
+  return { total, per90: p.minutes ? r1((total / p.minutes) * 90) : 0, byCategory, items };
 }
 
+export type PlayerRank = { rank: number; line: PlayerLine; score: PlayerScore };
+
 /**
- * Order: most points; tie → more points per match; tie → more non-penalty goals;
- * tie → shared rank (no hidden tiebreak).
+ * Order: most points; tie → more points per 90 minutes; exact ties share a rank.
+ * Pass a position to rank only that position (ranks are within the filter).
  */
-export function rankPlayers(scorers: Scorer[]): PlayerRank[] {
-  const rows = scorers.map((scorer) => {
-    const p = playerPoints(scorer);
-    const matches = scorer.playedMatches ?? 0;
-    return { scorer, matches, ...p, pointsPerMatch: matches ? p.points / matches : 0, rank: 0 };
-  });
-  rows.sort((a, b) => b.points - a.points || b.pointsPerMatch - a.pointsPerMatch || b.nonPenaltyGoals - a.nonPenaltyGoals);
-  return assignRanks(rows, (a, b) => a.points === b.points && a.pointsPerMatch === b.pointsPerMatch && a.nonPenaltyGoals === b.nonPenaltyGoals);
+export function rankPlayers(lines: PlayerLine[], position?: Position): PlayerRank[] {
+  const rows = lines
+    .filter((l) => !position || l.position === position)
+    .map((line) => ({ line, score: scorePlayer(line), rank: 0 }));
+  rows.sort((a, b) => b.score.total - a.score.total || b.score.per90 - a.score.per90);
+  return assignRanks(rows, (a, b) => a.score.total === b.score.total && a.score.per90 === b.score.per90);
 }
 
 // ---------- Teams (one world ranking across leagues) ----------

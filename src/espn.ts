@@ -2,12 +2,10 @@
 // No API key is needed and the feeds allow browser (CORS) requests.
 // These feeds are undocumented, so every field is read defensively.
 import { leagueByCode } from './leagues';
-import type { Match, MatchStatus, Scorer, SquadPlayer, TableRow, Team, TeamProfile } from './types';
+import type { Match, MatchStatus, SquadPlayer, TableRow, Team, TeamProfile } from './types';
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
-const SITE_WEB = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer';
 const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/soccer';
-const CORE = 'https://sports.core.api.espn.com/v2/sports/soccer/leagues';
 
 // Optional caching proxy in front of ESPN (recommended at scale). Same paths, different host.
 const PROXY = process.env.EXPO_PUBLIC_API_BASE?.replace(/\/$/, '');
@@ -130,63 +128,6 @@ export async function espnStandings(code: string): Promise<TableRow[]> {
     };
   });
   return rows.sort((a, b) => a.position - b.position);
-}
-
-// ---------- Players ----------
-
-async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  let i = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(size, items.length) }, async () => {
-      while (i < items.length) {
-        const item = items[i++];
-        out.push(await fn(item));
-      }
-    }),
-  );
-  return out;
-}
-
-/**
- * Candidates come from ESPN's goal and assist leader lists (top 50 each). Each
- * candidate's full season line is then read from ESPN's player stats feed, so
- * goals, penalties, assists, matches and minutes all come from one source.
- * Players whose full line can't be read are left out rather than guessed.
- */
-export async function espnScorers(code: string): Promise<Scorer[]> {
-  const s = slug(code);
-  const data = await get(`${SITE_WEB}/${s}/statistics`);
-  const year = num(data?.season?.year);
-  const leaders: Json[] = (data?.stats ?? []).flatMap((cat: Json) => cat?.leaders ?? []);
-  const byId = new Map<string, Json>();
-  leaders.forEach((l) => l?.athlete?.id && !byId.has(l.athlete.id) && byId.set(l.athlete.id, l.athlete));
-
-  const rows = await pool([...byId.values()], 8, async (ath): Promise<Scorer | null> => {
-    try {
-      const d = await get(`${CORE}/${s}/seasons/${year}/types/1/athletes/${ath.id}/statistics`);
-      const cats: Json[] = d?.splits?.categories ?? [];
-      const stat = (cat: string, name: string) => {
-        const v = cats.find((c) => c.name === cat)?.stats?.find((x: Json) => x.name === name)?.value;
-        return v == null ? null : num(v);
-      };
-      const goals = stat('offensive', 'totalGoals');
-      if (goals == null) return null;
-      return {
-        // ESPN only has headshots for some players; the app shows initials for the rest.
-        player: { id: num(ath.id), name: ath.displayName ?? ath.shortName ?? '?', photo: ath.headshot?.href },
-        team: team(ath.team),
-        playedMatches: stat('general', 'appearances'),
-        goals,
-        assists: stat('offensive', 'goalAssists'),
-        penalties: stat('offensive', 'penaltyKickGoals'),
-        minutes: stat('general', 'minutes'),
-      };
-    } catch {
-      return null;
-    }
-  });
-  return rows.filter((r): r is Scorer => r !== null).sort((a, b) => b.goals - a.goals);
 }
 
 // ---------- Team profile ----------

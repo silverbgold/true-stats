@@ -1,13 +1,14 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fetchScorers, fetchStandings, fetchTeam, isLive, useData } from '../../../src/api';
+import { fetchLeagueFile, fetchStandings, fetchTeam, isLive, useData } from '../../../src/api';
 import { useFavorites } from '../../../src/favorites';
-import { useI18n } from '../../../src/i18n';
+import { localeTag, useI18n } from '../../../src/i18n';
 import { leagueByCode } from '../../../src/leagues';
+import { rankPlayers } from '../../../src/scoring';
 import { colors, radius, space } from '../../../src/theme';
 import { Match, SquadPlayer, TeamProfile } from '../../../src/types';
-import { Crest, DemoBanner, ErrorBox, Loading, MatchRow, s as ui, TeamLink } from '../../../src/ui';
+import { Crest, DemoBanner, ErrorBox, Loading, MatchRow, PlayerAvatar, s as ui, TeamLink } from '../../../src/ui';
 
 type Tab = 'overview' | 'fixtures' | 'squad';
 
@@ -162,18 +163,28 @@ function TableSnippet({ p }: { p: TeamProfile }) {
 }
 
 function TeamScorers({ p }: { p: TeamProfile }) {
-  const { t } = useI18n();
-  const { data } = useData(() => fetchScorers(p.league), [p.league]);
-  const mine = (data ?? []).filter((s) => s.team.id === p.team.id).slice(0, 5);
-  if (!mine.length) return null;
+  const { t, lang } = useI18n();
+  const router = useRouter();
+  const { data } = useData(() => fetchLeagueFile(p.league), [p.league]);
+  const top = data ? rankPlayers(data.players.filter((pl) => pl.team.id === p.team.id)).slice(0, 5) : [];
+  if (!top.length) return null;
   return (
-    <Section title={t.teamScorers}>
-      {mine.map((sc, i) => (
-        <View key={sc.player.id} style={[styles.tr, i === mine.length - 1 && { borderBottomWidth: 0 }]}>
-          <Text style={[styles.flex, styles.cell, { fontWeight: '700' }]} numberOfLines={1}>{sc.player.name}</Text>
-          <Text style={[ui.muted, { marginRight: space(3) }]}>{sc.assists ?? 0} {t.colAst}</Text>
-          <Text style={styles.goals}>{sc.goals}</Text>
-        </View>
+    <Section title={t.topPlayers}>
+      {top.map((r, i) => (
+        <Pressable
+          key={r.line.id}
+          onPress={() => router.push({ pathname: '/player/[league]/[id]', params: { league: p.league, id: String(r.line.id) } })}
+          style={({ pressed }) => [styles.tr, i === top.length - 1 && { borderBottomWidth: 0 }, pressed && { opacity: 0.6 }]}
+        >
+          <PlayerAvatar name={r.line.name} photo={r.line.photo} team={r.line.team} size={36} />
+          <View style={[styles.flex, { marginLeft: space(3) }]}>
+            <Text style={[styles.cell, { fontWeight: '700' }]} numberOfLines={1}>{r.line.name}</Text>
+            <Text style={ui.muted} numberOfLines={1}>
+              {t.posShort[r.line.position]} · {r.line.goals} {t.colNpg} · {r.line.assists} {t.colAst}
+            </Text>
+          </View>
+          <Text style={styles.goals}>{r.score.total.toLocaleString(localeTag(lang), { maximumFractionDigits: 1 })}</Text>
+        </Pressable>
       ))}
     </Section>
   );
@@ -295,6 +306,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   num: { width: 36, textAlign: 'center' },
   cell: { color: colors.text, fontSize: 14 },
-  goals: { color: colors.accent, fontSize: 18, fontWeight: '900', width: 30, textAlign: 'right' },
+  goals: { color: colors.accent, fontSize: 17, fontWeight: '900', minWidth: 48, textAlign: 'right' },
   jersey: { color: colors.muted, width: 30, fontSize: 14, fontWeight: '700' },
 });

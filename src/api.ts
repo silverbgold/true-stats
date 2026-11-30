@@ -1,9 +1,9 @@
 // Data layer. Live data comes from ESPN (src/espn.ts). Set EXPO_PUBLIC_DEMO=1
 // to run on generated demo data instead (e.g. for screenshots or offline work).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { demoMatches, demoScorers, demoStandings, demoTeam } from './demo';
-import { espnMatches, espnScorers, espnStandings, espnTeam } from './espn';
-import { Match, Scorer, TableRow, TeamProfile } from './types';
+import { demoLeagueFile, demoMatches, demoStandings, demoTeam } from './demo';
+import { espnMatches, espnStandings, espnTeam } from './espn';
+import { LeagueFile, Match, Scorer, TableRow, TeamProfile } from './types';
 
 export const isDemo = process.env.EXPO_PUBLIC_DEMO === '1';
 
@@ -11,8 +11,39 @@ export async function fetchStandings(code: string): Promise<TableRow[]> {
   return isDemo ? demoStandings(code) : espnStandings(code);
 }
 
+// Player season stats come from the daily data job (scripts/build-stats.mjs),
+// one file per league, published with the website.
+const DATA_BASE = (process.env.EXPO_PUBLIC_DATA_BASE ?? 'https://silverbgold.github.io/true-stats/data').replace(/\/$/, '');
+const files = new Map<string, { at: number; data: Promise<LeagueFile> }>();
+
+export function fetchLeagueFile(code: string): Promise<LeagueFile> {
+  if (isDemo) return Promise.resolve(demoLeagueFile(code));
+  const hit = files.get(code);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.data;
+  const data = fetch(`${DATA_BASE}/${code}.json`).then((r) => {
+    if (!r.ok) throw new Error(`Data ${r.status}`);
+    return r.json() as Promise<LeagueFile>;
+  });
+  files.set(code, { at: Date.now(), data });
+  data.catch(() => files.delete(code));
+  return data;
+}
+
+/** Top scorers, from the league file. */
 export async function fetchScorers(code: string): Promise<Scorer[]> {
-  return isDemo ? demoScorers(code) : espnScorers(code);
+  const f = await fetchLeagueFile(code);
+  return f.players
+    .filter((p) => p.goals > 0)
+    .sort((a, b) => b.goals - a.goals || a.minutes - b.minutes)
+    .map((p) => ({
+      player: { id: p.id, name: p.name, photo: p.photo },
+      team: p.team,
+      playedMatches: p.matches,
+      goals: p.goals,
+      assists: p.assists,
+      penalties: p.penGoals,
+      minutes: p.minutes,
+    }));
 }
 
 export async function fetchTeam(code: string, id: number): Promise<TeamProfile> {

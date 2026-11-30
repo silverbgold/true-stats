@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { Link, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fetchScorers, fetchStandings, useData } from '../../src/api';
-import { useI18n } from '../../src/i18n';
+import { fetchLeagueFile, fetchStandings, isDemo, useData } from '../../src/api';
+import { Lang, localeTag, useI18n } from '../../src/i18n';
 import { LEAGUES, leagueByCode } from '../../src/leagues';
 import {
+  CATEGORIES,
   LEAGUE_STRENGTH,
   LEAGUE_STRENGTH_VERSION,
-  PLAYER_POINTS,
+  PLAYER_RULES,
   rankPlayers,
   rankTeams,
+  Rule,
   TEAM_POINTS,
 } from '../../src/scoring';
+import { Position } from '../../src/types';
 import { colors, radius, space } from '../../src/theme';
 import { Card, DemoBanner, ErrorBox, Loading, PlayerAvatar, s as ui, TeamLink } from '../../src/ui';
 
@@ -34,30 +38,65 @@ export default function RankingScreen() {
   );
 }
 
+const POSITIONS: (Position | 'ALL')[] = ['ALL', 'GK', 'DEF', 'MID', 'FWD'];
+const PAGE = 100;
+
 function PlayersBoard() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const router = useRouter();
   const [code, setCode] = useState('BSA');
-  const { data, error, loading, reload } = useData(async () => rankPlayers(await fetchScorers(code)), [code]);
+  const [pos, setPos] = useState<Position | 'ALL'>('ALL');
+  const [shown, setShown] = useState(PAGE);
+  const [formulaOpen, setFormulaOpen] = useState(false);
+  const { data, error, loading, reload } = useData(() => fetchLeagueFile(code), [code]);
+  const ranked = useMemo(() => (data ? rankPlayers(data.players, pos === 'ALL' ? undefined : pos) : []), [data, pos]);
 
   return (
     <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.accent} />}>
       <DemoBanner />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {LEAGUES.map((l) => (
-          <Pressable key={l.code} onPress={() => setCode(l.code)} style={[styles.chip, code === l.code && styles.chipActive]}>
+          <Pressable key={l.code} onPress={() => { setCode(l.code); setShown(PAGE); }} style={[styles.chip, code === l.code && styles.chipActive]}>
             <Text style={[styles.chipText, code === l.code && styles.chipTextActive]}>
               {l.flag} {l.code === 'BSA' ? 'Brasileirão' : l.name}
             </Text>
           </Pressable>
         ))}
       </ScrollView>
+      <View style={styles.posRow}>
+        {POSITIONS.map((p) => (
+          <Pressable key={p} onPress={() => { setPos(p); setShown(PAGE); }} style={[styles.posChip, pos === p && styles.chipActive]}>
+            <Text style={[styles.chipText, pos === p && styles.chipTextActive]}>{t.posShort[p]}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       <Card>
-        <Text style={styles.ruleTitle}>{t.howPoints}</Text>
-        <Rule label={t.ruleNpg} value={PLAYER_POINTS.nonPenaltyGoal} />
-        <Rule label={t.rulePen} value={PLAYER_POINTS.penaltyGoal} />
-        <Rule label={t.ruleAst} value={PLAYER_POINTS.assist} />
-        <Text style={[ui.muted, { marginTop: space(2) }]}>{t.tieRule}</Text>
+        <Pressable onPress={() => setFormulaOpen((o) => !o)} style={styles.formulaHead}>
+          <Text style={styles.ruleTitle}>{t.howPoints}</Text>
+          <Text style={styles.toggle}>{formulaOpen ? t.hideFormula : t.showFormula}</Text>
+        </Pressable>
+        <Text style={ui.muted}>{t.formulaIntro}</Text>
+        {formulaOpen ? (
+          <View style={{ marginTop: space(2) }}>
+            {CATEGORIES.map((c) => (
+              <View key={c} style={{ marginTop: space(3) }}>
+                <Text style={styles.catTitle}>{t.cat[c]}</Text>
+                {PLAYER_RULES.filter((r) => r.category === c).map((r) => (
+                  <View key={r.key} style={styles.rule}>
+                    <Text style={styles.ruleLine}>{t.rules[r.key as keyof typeof t.rules]}</Text>
+                    <Text style={[styles.ruleValue, Math.max(...ALL_POS.map((ps) => r.points(ps))) <= 0 && { color: colors.danger }]}>
+                      {pointsLabel(r)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+            <Text style={[ui.muted, { marginTop: space(3) }]}>{t.positionNote}</Text>
+            <Text style={[ui.muted, { marginTop: space(1) }]}>{t.resultsNote}</Text>
+            <Text style={[ui.muted, { marginTop: space(1) }]}>{t.tieRule2}</Text>
+          </View>
+        ) : null}
       </Card>
 
       {loading && !data ? <Loading /> : null}
@@ -68,35 +107,66 @@ function PlayersBoard() {
             <Text style={[styles.rank, styles.hd]}>#</Text>
             <View style={styles.avatarCell} />
             <Text style={[styles.name, styles.hd]}>{t.players}</Text>
-            {[t.played, t.colNpg, t.colPen, t.colAst].map((h) => (
-              <Text key={h} style={[styles.num, styles.hd]}>{h}</Text>
-            ))}
+            <Text style={[styles.num, styles.hd]}>{t.played}</Text>
             <Text style={[styles.pts, styles.hd]}>{t.colPts}</Text>
           </View>
-          {data.map((r) => (
-            <View key={r.scorer.player.id} style={styles.tr}>
+          {ranked.slice(0, shown).map((r) => (
+            <Pressable
+              key={r.line.id}
+              style={({ pressed }) => [styles.tr, pressed && { opacity: 0.6 }]}
+              onPress={() => router.push({ pathname: '/player/[league]/[id]', params: { league: code, id: String(r.line.id) } })}
+            >
               <RankBadge rank={r.rank} />
-              <TeamLink team={r.scorer.team} league={code} style={styles.avatarCell}>
-                <PlayerAvatar name={r.scorer.player.name} photo={r.scorer.player.photo} team={r.scorer.team} />
-              </TeamLink>
+              <View style={styles.avatarCell}>
+                <PlayerAvatar name={r.line.name} photo={r.line.photo} team={r.line.team} />
+              </View>
               <View style={styles.name}>
-                <Text style={styles.primary} numberOfLines={1}>{r.scorer.player.name}</Text>
-                <Text style={ui.muted} numberOfLines={1}>{r.scorer.team.shortName ?? r.scorer.team.name}</Text>
-                <Text style={styles.math}>
-                  {r.nonPenaltyGoals}×{PLAYER_POINTS.nonPenaltyGoal} + {r.penaltyGoals}×{PLAYER_POINTS.penaltyGoal} + {r.assists}×{PLAYER_POINTS.assist}
+                <Text style={styles.primary} numberOfLines={1}>{r.line.name}</Text>
+                <Text style={ui.muted} numberOfLines={1}>
+                  {r.line.team.name} · {t.posShort[r.line.position]}
+                </Text>
+                <Text style={styles.math} numberOfLines={3}>
+                  {CATEGORIES.filter((c) => r.score.byCategory[c] !== 0)
+                    .map((c) => `${t.catShort[c]} ${fmt(r.score.byCategory[c], lang)}`)
+                    .join(' · ')}
                 </Text>
               </View>
-              {[r.matches, r.nonPenaltyGoals, r.penaltyGoals, r.assists].map((v, i) => (
-                <Text key={i} style={[styles.num, styles.cell]}>{v}</Text>
-              ))}
-              <Text style={[styles.pts, styles.ptsValue]}>{r.points}</Text>
-            </View>
+              <Text style={[styles.num, styles.cell]}>{r.line.matches}</Text>
+              <Text style={[styles.pts, styles.ptsValue]}>{fmt(r.score.total, lang)}</Text>
+            </Pressable>
           ))}
+          {ranked.length > shown ? (
+            <Pressable style={styles.more} onPress={() => setShown((n) => n + PAGE)}>
+              <Text style={styles.toggle}>+ {Math.min(PAGE, ranked.length - shown)}</Text>
+            </Pressable>
+          ) : null}
         </Card>
+      ) : null}
+      {data && !isDemo ? (
+        <Text style={styles.footnote}>
+          {t.updated} {new Date(data.generatedAt).toLocaleString(localeTag(lang), { dateStyle: 'medium', timeStyle: 'short' })} · {t.sourceLabel}: {data.source}
+        </Text>
+      ) : null}
+      {data?.players.some((p) => p.credit) ? (
+        <Link href={{ pathname: '/credits', params: { league: code } }} style={styles.credits}>
+          {t.photosFrom}
+        </Link>
       ) : null}
     </ScrollView>
   );
 }
+
+const ALL_POS: Position[] = ['GK', 'DEF', 'MID', 'FWD'];
+
+/** "+10", "−0.5", or "+4 GK / +2 DEF" for position-dependent rules. */
+function pointsLabel(r: Rule): string {
+  const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+  const vals = ALL_POS.map((p) => r.points(p));
+  if (vals.every((v) => v === vals[0])) return sign(vals[0]);
+  return ALL_POS.filter((p, i) => vals[i] !== 0).map((p, i, arr) => `${sign(r.points(p))} ${p}`).join(' / ');
+}
+
+const fmt = (n: number, lang: string) => n.toLocaleString(localeTag(lang as Lang), { maximumFractionDigits: 1 });
 
 function TeamsBoard() {
   const { t } = useI18n();
@@ -163,16 +233,6 @@ function TeamsBoard() {
   );
 }
 
-function Rule({ label, value }: { label: string; value: number }) {
-  const { t } = useI18n();
-  return (
-    <View style={styles.rule}>
-      <Text style={styles.ruleLine}>{label}</Text>
-      <Text style={styles.ruleValue}>+{value} {t.pts}</Text>
-    </View>
-  );
-}
-
 function RankBadge({ rank }: { rank: number }) {
   const medal = rank === 1 ? colors.gold : rank === 2 ? '#C9D3CE' : rank === 3 ? '#D08A4E' : null;
   return (
@@ -212,6 +272,14 @@ const styles = StyleSheet.create({
   cell: { color: colors.text, fontSize: 14 },
   num: { width: 26, textAlign: 'center' },
   wide: { width: 44, textAlign: 'center' },
-  pts: { width: 44, textAlign: 'right' },
-  ptsValue: { color: colors.accent, fontSize: 17, fontWeight: '900' },
+  pts: { width: 62, textAlign: 'right' },
+  credits: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingVertical: space(2), textDecorationLine: 'underline' },
+  posRow: { flexDirection: 'row', gap: space(2), marginBottom: space(3) },
+  posChip: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingVertical: space(2) },
+  formulaHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space(1) },
+  toggle: { color: colors.accent, fontSize: 13, fontWeight: '700' },
+  catTitle: { color: colors.text, fontSize: 13, fontWeight: '800', marginBottom: space(1), textTransform: 'uppercase', letterSpacing: 0.5 },
+  more: { alignItems: 'center', paddingVertical: space(4) },
+  footnote: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: space(2) },
+  ptsValue: { color: colors.accent, fontSize: 16, fontWeight: '900' },
 });

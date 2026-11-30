@@ -1,7 +1,7 @@
 // Demo data so the app runs before the live feed is connected.
 // Club names are real; every number and player name is generated and NOT real.
 import { LEAGUES } from './leagues';
-import { Match, Scorer, SquadPlayer, TableRow, Team, TeamProfile } from './types';
+import { LeagueFile, Match, PlayerLine, Position, SquadPlayer, TableRow, Team, TeamProfile } from './types';
 
 const CLUBS: Record<string, string[]> = {
   BSA: ['Flamengo', 'Palmeiras', 'São Paulo', 'Corinthians', 'Fluminense', 'Botafogo', 'Grêmio', 'Internacional', 'Atlético Mineiro', 'Cruzeiro', 'Vasco da Gama', 'Bahia'],
@@ -45,23 +45,6 @@ export function demoStandings(code: string): TableRow[] {
   });
   rows.sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor);
   return rows.map((row, i) => ({ ...row, position: i + 1 }));
-}
-
-export function demoScorers(code: string): Scorer[] {
-  const r = rng(seedOf(code) + 1);
-  const t = teams(code);
-  const list = Array.from({ length: 10 }, (_, i) => {
-    const goals = 14 - i - Math.floor(r() * 2);
-    return {
-      player: { id: seedOf(code) * 1000 + i, name: `${FIRST[(i + seedOf(code)) % FIRST.length]} ${LAST[i % LAST.length]}` },
-      team: t[Math.floor(r() * t.length)],
-      playedMatches: 12 + Math.floor(r() * 3),
-      goals: Math.max(goals, 3),
-      assists: Math.floor(r() * 6),
-      penalties: Math.floor(r() * 4),
-    };
-  });
-  return list.sort((a, b) => b.goals - a.goals);
 }
 
 export function demoMatches(codes: string[]): Match[] {
@@ -123,4 +106,36 @@ export function demoTeam(code: string, id: number): TeamProfile {
     fixtures: all.filter((m) => m.status !== 'FINISHED'),
     squad,
   };
+}
+
+/** A demo season file: six generated players per club, every stat filled in. */
+export function demoLeagueFile(code: string): LeagueFile {
+  const r = rng(seedOf(code) + 7);
+  const k = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+  const POS: Position[] = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD'];
+  const players: PlayerLine[] = teams(code).flatMap((team, ti) =>
+    POS.map((position, pi) => {
+      const att = position === 'FWD' ? 3 : position === 'MID' ? 2 : position === 'DEF' ? 1 : 0;
+      const matches = k(8, 14);
+      const wins = k(2, matches - 3), draws = k(0, matches - wins), losses = matches - wins - draws;
+      const goals = att ? k(0, att * 4) : 0;
+      const passesTotal = k(150, 700);
+      return {
+        id: team.id * 10 + pi,
+        name: `${FIRST[(ti + pi * 5) % FIRST.length]} ${LAST[(ti * 3 + pi) % LAST.length]}`,
+        team,
+        position,
+        matches, starts: matches - k(0, 2), minutes: matches * k(60, 90),
+        goals, penGoals: Math.min(goals, k(0, 1)), assists: att ? k(0, att * 2) : 0, shotsOnTarget: att ? k(goals, goals + 12) : 0,
+        bigChances: att ? k(0, 5) : 0, keyPasses: k(0, att * 10 + 3),
+        passes: Math.round(passesTotal * (0.7 + r() * 0.22)), passesTotal, crosses: k(0, 15), carries: k(5, 60),
+        tackles: k(2, 30 - att * 5), interceptions: k(1, 25 - att * 4), clearances: position === 'DEF' ? k(20, 70) : k(0, 15),
+        blocks: k(0, 8), recoveries: k(10, 70), duelsWon: k(10, 80), duelsLost: k(10, 60),
+        saves: position === 'GK' ? k(20, 50) : 0, cleanSheets: position === 'GK' || position === 'DEF' ? k(1, 6) : 0,
+        conceded: position === 'GK' || position === 'DEF' ? k(8, 20) : 0, penSaved: position === 'GK' ? k(0, 1) : 0,
+        yellow: k(0, 5), red: r() < 0.08 ? 1 : 0, wins, draws, losses,
+      };
+    }),
+  );
+  return { league: code, season: 2026, generatedAt: new Date().toISOString(), source: 'Demo', matches: 70, players };
 }
