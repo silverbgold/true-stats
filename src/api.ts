@@ -1,6 +1,6 @@
 // Data layer. Live data comes from ESPN (src/espn.ts). Set EXPO_PUBLIC_DEMO=1
 // to run on generated demo data instead (e.g. for screenshots or offline work).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { demoLeagueFile, demoMatches, demoStandings, demoTeam } from './demo';
 import { espnMatches, espnStandings, espnTeam } from './espn';
 import { LeagueFile, Match, Scorer, TableRow, TeamProfile } from './types';
@@ -76,38 +76,62 @@ export const isLive = (m: Match) => m.status === 'IN_PLAY' || m.status === 'PAUS
 /**
  * Loads data and, when `liveRefreshMs` returns a number for the current data,
  * refreshes quietly on that interval (used to keep live scores ticking).
+ * `deps` identify what is loaded: when they change, the old data is dropped.
  */
 export function useData<T>(loader: () => Promise<T>, deps: unknown[], liveRefreshMs?: (data: T) => number | null) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const key = JSON.stringify(deps);
+  const [version, setVersion] = useState(0); // bumped by reload()
+  const [tick, setTick] = useState({ n: 0, key }); // bumped by the live-refresh timer
+  const [result, setResult] = useState<{ key: string; version: number; data: T | null; error: string | null }>({
+    key: '',
+    version: -1,
+    data: null,
+    error: null,
+  });
   const loaderRef = useRef(loader);
-  loaderRef.current = loader;
-
-  const load = useCallback((quiet = false) => {
-    if (!quiet) setLoading(true);
-    setError(null);
-    return loaderRef
-      .current()
-      .then(setData)
-      .catch((e: Error) => {
-        if (!quiet) setError(e.message);
-      })
-      .finally(() => !quiet && setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-
   useEffect(() => {
-    setData(null);
-    load();
-  }, [load]);
+    loaderRef.current = loader;
+  });
 
+  // Full load: on first render, when deps change, and on reload().
+  useEffect(() => {
+    let alive = true;
+    loaderRef
+      .current()
+      .then((data) => alive && setResult({ key, version, data, error: null }))
+      .catch((e: Error) => alive && setResult({ key, version, data: null, error: e.message }));
+    return () => {
+      alive = false;
+    };
+  }, [key, version]);
+
+  // Quiet refresh: keeps showing the current data; errors are ignored.
+  useEffect(() => {
+    if (tick.n === 0) return;
+    let alive = true;
+    loaderRef
+      .current()
+      .then((data) => alive && setResult((r) => (r.key === tick.key ? { ...r, data, error: null } : r)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [tick]);
+
+  const current = result.key === key;
+  const data = current ? result.data : null;
+  const settled = current && result.version === version;
   const interval = data && liveRefreshMs ? liveRefreshMs(data) : null;
   useEffect(() => {
     if (!interval) return;
-    const id = setInterval(() => load(true), interval);
+    const id = setInterval(() => setTick((t) => ({ n: t.n + 1, key })), interval);
     return () => clearInterval(id);
-  }, [interval, load]);
+  }, [interval, key]);
 
-  return { data, error, loading, reload: () => load() };
+  return {
+    data,
+    error: settled ? result.error : null,
+    loading: !settled,
+    reload: () => setVersion((v) => v + 1),
+  };
 }

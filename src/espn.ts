@@ -11,7 +11,6 @@ const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/soccer';
 const PROXY = process.env.EXPO_PUBLIC_API_BASE?.replace(/\/$/, '');
 const via = (url: string) => (PROXY ? `${PROXY}?u=${encodeURIComponent(url)}` : url);
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
 
 // Short in-memory cache so opening a team or switching tabs doesn't refetch.

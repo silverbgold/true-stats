@@ -1,6 +1,6 @@
 # True Stats
 
-Soccer stats you can trust: no spin, just the true numbers. One codebase for **iOS, Android and web** (Expo), in **Portuguese, English and Spanish**.
+Soccer stats you can trust: no spin, just the true numbers. One codebase for **iOS, Android and web** (Expo). English first; Portuguese and Spanish are built in (Settings) and can be made the default again in `src/i18n.tsx`.
 
 First launch target: **Brasileirão 2027**, alongside the top European leagues.
 
@@ -66,3 +66,13 @@ npm run typecheck
 ## Scoring
 
 All formulas live in `src/scoring.ts` and are unit-tested in `src/scoring.test.ts`. Every leaderboard row prints its own calculation so anyone can check it by hand.
+
+## Brand
+
+The logo kit lives in `brand/`: the Tick crest (a club crest whose off-centre point is a check mark), the custom TRUE STATS wordmark, colour and one-colour versions, web and app icons, social profile pictures and banners, a presentation board and the usage guide (`brand/GUIDELINES.md`).
+
+```bash
+python3 brand/build.py        # logo masters (SVG) from exact geometry
+node brand/social.mjs         # social profile picture and banners
+node brand/app-assets.mjs     # app icon, Android adaptive icon, splash, favicon, header logo
+```

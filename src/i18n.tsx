@@ -4,8 +4,8 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 
 export type Lang = 'en' | 'pt' | 'es';
 export const LANGS: { code: Lang; label: string }[] = [
-  { code: 'pt', label: 'Português' },
   { code: 'en', label: 'English' },
+  { code: 'pt', label: 'Português' },
   { code: 'es', label: 'Español' },
 ];
 
@@ -326,7 +326,12 @@ const es: Dict = {
 const DICTS: Record<Lang, Dict> = { en, pt, es };
 const KEY = 'truestats.lang';
 
+// English first for launch: the app opens in English whatever the phone's language.
+// Portuguese and Spanish stay available in Settings. To follow the phone again, set this to true.
+const FOLLOW_DEVICE_LANGUAGE = false;
+
 function deviceLang(): Lang {
+  if (!FOLLOW_DEVICE_LANGUAGE) return 'en';
   const code = getLocales()[0]?.languageCode ?? 'en';
   return code === 'pt' || code === 'es' ? code : 'en';
 }

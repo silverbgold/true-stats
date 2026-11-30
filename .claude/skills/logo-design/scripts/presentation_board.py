@@ -252,7 +252,7 @@ def mock_html(kind, c):
                 '<span class="lbl">Payment card</span></div>')
     if kind == "favicon-tab":
         return (f'<div class="m" style="background:#eceff1"><div class="tabbar"><div class="tab"><img class="{cls}" src="{av}" style="width:16px;height:16px;object-fit:contain">'
-                f'{n} — Home<span style="margin-left:auto">✕</span></div><div class="addr">https://{handle}.com</div></div><span class="lbl">Browser tab</span></div>')
+                f'{n} — Home<span style="margin-left:auto">✕</span></div><div class="addr">https://{html.escape(c.get("domain") or handle + ".com")}</div></div><span class="lbl">Browser tab</span></div>')
     raise KeyError(kind)
 
 
@@ -361,7 +361,7 @@ def main():
 <div><ul class="rat">{rat}</ul><div class="sizes">{sizes}</div><div class="rev"><img class="{'' if (c.get('lockup_on_dark') and not grey) else 'w'}" src="{uri(c['lockup_on_dark'], base) if (c.get('lockup_on_dark') and not grey) else lock}" style="max-height:44px;max-width:300px"></div></div></div>
 {foot(len(slides) + 1)}</section>""")
         ctx = {"sym": sym, "lock": lock, "avatar": av, "cls": cls, "name": brand, "tag": spec.get("tagline", ""),
-               "tile": tile, "nav": nav, "stacked": stacked, **dark}
+               "tile": tile, "nav": nav, "stacked": stacked, "domain": c.get("domain") or spec.get("domain"), **dark}
         cells = "".join(mock_html(k, ctx) for k in mockups)
         slides.append(f"""<section class="slide"><div class="kicker">{label} · in use</div><h2>{html.escape(c.get('name', ''))}</h2>
 <div class="mock">{cells}</div>{foot(len(slides) + 1)}</section>""")

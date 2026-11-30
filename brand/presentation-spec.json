@@ -1,0 +1,55 @@
+{
+  "brand": "True Stats",
+  "tagline": "No spin. Just the true numbers.",
+  "brief": "Football stats and rankings for fans of the Brasileirão and Europe's top leagues. Bold and sporty like a club crest, and trustworthy: every number is real and every ranking shows its maths.",
+  "adjectives": [
+    "bold",
+    "sporty",
+    "honest",
+    "precise"
+  ],
+  "criteria": "Success: reads as football at a glance, distinct from green-and-black stats apps by shape, recognisable at 16 px, works in one colour, carries the 'true' idea.",
+  "mockups": [
+    "social",
+    "app-icon",
+    "website",
+    "tshirt",
+    "sticker",
+    "favicon-tab"
+  ],
+  "nav": [
+    "Matches",
+    "Rankings",
+    "Leagues"
+  ],
+  "brand_color": "#2EE58A",
+  "tile_color": "#0B1F17",
+  "greyscale": false,
+  "designer": "True Stats",
+  "round": 2,
+  "concepts": [
+    {
+      "name": "Tick crest",
+      "symbol": "svg/truestats-symbol.svg",
+      "lockup": "svg/truestats-horizontal.svg",
+      "idea": "A club crest whose off-centre point is a check mark: true.",
+      "rationale": [
+        "Reads as a football badge, so it feels sporty at once",
+        "The check mark carries the brand promise in the shape itself",
+        "Every angle is 0°, 45° or 90°; a simplified cut keeps it clear at 16 px",
+        "Custom jersey-block wordmark built from the same letters"
+      ],
+      "domain": "truestats.app",
+      "symbol_on_tile": "svg/truestats-symbol-green.svg",
+      "lockup_on_dark": "svg/truestats-horizontal-on-dark.svg",
+      "stacked": "svg/truestats-stacked.svg"
+    }
+  ],
+  "recommendation": "Tick crest in True Green on Pitch Night: one mark for profile pictures, the website icon and the app icon.",
+  "next_steps": [
+    "Create the @truestats accounts and upload the profile pictures and banners",
+    "Buy truestats.app and connect it to the website",
+    "Professional trademark search before registering the brand"
+  ],
+  "final": true
+}
