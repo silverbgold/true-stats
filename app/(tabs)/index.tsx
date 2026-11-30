@@ -1,79 +1,169 @@
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fetchMatches, useData } from '../../src/api';
+import { fetchDay, isLive, localDayKey, useData } from '../../src/api';
+import { useFavorites } from '../../src/favorites';
 import { localeTag, useI18n } from '../../src/i18n';
-import { LEAGUES } from '../../src/leagues';
-import { colors, space } from '../../src/theme';
+import { League, LEAGUES } from '../../src/leagues';
+import { colors, radius, space } from '../../src/theme';
 import { Match } from '../../src/types';
-import { Card, DemoBanner, ErrorBox, Loading, MatchRow, s as ui } from '../../src/ui';
+import { DemoBanner, ErrorBox, Loading, MatchRow, s as ui } from '../../src/ui';
+
+const CODES = LEAGUES.map((l) => l.code);
+const DAY_OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
 
 export default function MatchesScreen() {
   const { t, lang } = useI18n();
-  const [filter, setFilter] = useState<string | null>(null);
-  const { data, error, loading, reload } = useData(() => fetchMatches(), []);
+  const fav = useFavorites();
+  const [offset, setOffset] = useState(0);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
-  const groups = useMemo(() => {
-    const list = (data ?? []).filter((m) => !filter || m.competition.code === filter);
-    const byDay = new Map<string, Match[]>();
-    list.forEach((m) => {
-      const key = m.utcDate.slice(0, 10);
-      byDay.set(key, [...(byDay.get(key) ?? []), m]);
+  const day = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d;
+  }, [offset]);
+
+  // Live scores refresh every 30 seconds while any match is in play.
+  const { data, error, loading, reload } = useData(() => fetchDay(CODES, day), [localDayKey(day)], (ms) =>
+    ms.some(isLive) ? 30_000 : null,
+  );
+
+  const sections = useMemo(() => {
+    const matches = data ?? [];
+    const byLeague = new Map<string, Match[]>();
+    matches.forEach((m) => byLeague.set(m.competition.code, [...(byLeague.get(m.competition.code) ?? []), m]));
+    // Favorite leagues first, then everything else in True Stats' league order.
+    const order = [...LEAGUES].sort((a, b) => Number(fav.isFavLeague(b.code)) - Number(fav.isFavLeague(a.code)));
+    return {
+      favTeams: matches.filter((m) => fav.isFavTeam(m.homeTeam.id) || fav.isFavTeam(m.awayTeam.id)),
+      leagues: order.filter((l) => byLeague.has(l.code)).map((l) => ({ league: l, matches: byLeague.get(l.code)! })),
+    };
+  }, [data, fav]);
+
+  const toggle = (code: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
     });
-    return [...byDay.entries()];
-  }, [data, filter]);
 
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const dayLabel = (key: string) =>
-    key === todayKey
-      ? t.today
-      : new Date(`${key}T12:00:00Z`).toLocaleDateString(localeTag(lang), { weekday: 'long', day: 'numeric', month: 'short' });
+  const dayLabel = (o: number) => {
+    if (o === 0) return t.today;
+    if (o === -1) return t.yesterday;
+    if (o === 1) return t.tomorrow;
+    const d = new Date();
+    d.setDate(d.getDate() + o);
+    return d.toLocaleDateString(localeTag(lang), { weekday: 'short', day: 'numeric' });
+  };
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.accent} />}
-    >
-      <Text style={styles.tagline}>{t.tagline}</Text>
-      <DemoBanner />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label={t.all} active={!filter} onPress={() => setFilter(null)} />
-        {LEAGUES.map((l) => (
-          <Chip key={l.code} label={`${l.flag} ${l.code === 'BSA' ? 'Brasileirão' : l.name}`} active={filter === l.code} onPress={() => setFilter(l.code)} />
+    <View style={{ flex: 1 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.daysBar} contentContainerStyle={styles.days}>
+        {DAY_OFFSETS.map((o) => (
+          <Pressable key={o} onPress={() => setOffset(o)} style={[styles.day, offset === o && styles.dayActive]}>
+            <Text style={[styles.dayText, offset === o && styles.dayTextActive]}>{dayLabel(o)}</Text>
+          </Pressable>
         ))}
       </ScrollView>
 
-      {loading && !data ? <Loading /> : null}
-      {error ? <ErrorBox onRetry={reload} /> : null}
-      {data && groups.length === 0 ? <Text style={ui.muted}>{t.noMatches}</Text> : null}
+      <ScrollView
+        contentContainerStyle={styles.page}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.accent} />}
+      >
+        <DemoBanner />
+        {loading && !data ? <Loading /> : null}
+        {error ? <ErrorBox onRetry={reload} /> : null}
 
-      {groups.map(([day, matches]) => (
-        <View key={day}>
-          <Text style={[ui.section, day === todayKey && { color: colors.accent }]}>{dayLabel(day)}</Text>
-          <Card>
-            {matches.map((m) => (
-              <MatchRow key={m.id} m={m} showLeague={!filter} />
-            ))}
-          </Card>
-        </View>
-      ))}
-    </ScrollView>
+        {data ? (
+          <View style={styles.section}>
+            <View style={styles.header}>
+              <Text style={styles.star}>★</Text>
+              <Text style={styles.headerText}>{t.favorites}</Text>
+            </View>
+            {sections.favTeams.length ? (
+              sections.favTeams.map((m, i) => <MatchRow key={m.id} m={m} showLeague last={i === sections.favTeams.length - 1} />)
+            ) : (
+              <Text style={[ui.muted, { padding: space(4) }]}>{t.favHint}</Text>
+            )}
+          </View>
+        ) : null}
+
+        {data && sections.leagues.length === 0 ? <Text style={[ui.muted, { padding: space(4) }]}>{t.noMatches}</Text> : null}
+
+        {sections.leagues.map(({ league, matches }) => (
+          <LeagueCard
+            key={league.code}
+            league={league}
+            matches={matches}
+            open={!collapsed.has(league.code)}
+            onToggle={() => toggle(league.code)}
+            starred={fav.isFavLeague(league.code)}
+            onStar={() => fav.toggleLeague(league.code)}
+          />
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+function LeagueCard(props: {
+  league: League;
+  matches: Match[];
+  open: boolean;
+  onToggle: () => void;
+  starred: boolean;
+  onStar: () => void;
+}) {
+  const { league, matches, open } = props;
+  const live = matches.filter(isLive).length;
   return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
+    <View style={styles.section}>
+      <Pressable style={styles.header} onPress={props.onToggle}>
+        <Text style={styles.flag}>{league.flag}</Text>
+        <Text style={styles.headerText} numberOfLines={1}>
+          {league.country} - {league.name}
+        </Text>
+        {live ? <Text style={styles.liveCount}>{live} LIVE</Text> : null}
+        <Pressable onPress={props.onStar} hitSlop={10}>
+          <Text style={[styles.star, !props.starred && { color: colors.muted }]}>{props.starred ? '★' : '☆'}</Text>
+        </Pressable>
+        <Text style={styles.chev}>{open ? '▴' : '▾'}</Text>
+      </Pressable>
+      {open && matches.map((m, i) => <MatchRow key={m.id} m={m} last={i === matches.length - 1} />)}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: space(4), maxWidth: 720, width: '100%', alignSelf: 'center' },
-  tagline: { color: colors.accent, fontSize: 15, fontWeight: '700', marginBottom: space(3) },
-  chips: { gap: space(2), paddingBottom: space(2) },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingVertical: space(2), paddingHorizontal: space(3) },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.text, fontSize: 13 },
-  chipTextActive: { color: colors.bg, fontWeight: '700' },
+  daysBar: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  days: { paddingHorizontal: space(3), paddingVertical: space(2.5), gap: space(2) },
+  day: { paddingVertical: space(2), paddingHorizontal: space(3.5), borderRadius: 999 },
+  dayActive: { backgroundColor: colors.accent },
+  dayText: { color: colors.muted, fontSize: 14, fontWeight: '600', textTransform: 'capitalize' },
+  dayTextActive: { color: colors.bg, fontWeight: '800' },
+  page: { padding: space(3), maxWidth: 720, width: '100%', alignSelf: 'center' },
+  section: {
+    backgroundColor: colors.card,
+    borderRadius: radius + 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: space(4),
+    overflow: 'hidden',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(3),
+    paddingVertical: space(3.5),
+    paddingHorizontal: space(4),
+    backgroundColor: colors.cardAlt,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  flag: { fontSize: 18 },
+  headerText: { color: colors.text, fontSize: 15, fontWeight: '800', flex: 1 },
+  liveCount: { color: colors.bg, backgroundColor: colors.accent, fontSize: 10, fontWeight: '900', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  star: { color: colors.gold, fontSize: 18 },
+  chev: { color: colors.muted, fontSize: 14 },
 });

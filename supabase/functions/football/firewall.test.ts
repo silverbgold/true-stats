@@ -1,49 +1,58 @@
-// Run: npm run test:firewall
+// Run: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_CONFIG, inspect, RateLimiter } from './firewall.ts';
 
 const BASE = 'https://x.supabase.co/functions/v1/football';
-const P = /^.*\/football/;
-const req = (path: string, extra: Partial<{ method: string; origin: string | null; contentLength: string | null }> = {}) =>
-  inspect({ method: 'GET', url: BASE + path, origin: null, contentLength: null, ...extra }, P);
+const req = (target: string, extra: Partial<{ method: string; origin: string | null; contentLength: string | null }> = {}) =>
+  inspect({ method: 'GET', url: `${BASE}?u=${encodeURIComponent(target)}`, origin: null, contentLength: null, ...extra });
+const reason = (v: ReturnType<typeof inspect>) => (v.allow ? 'allowed' : v.reason);
+const status = (v: ReturnType<typeof inspect>) => (v.allow ? 200 : v.status);
 
-test('allows the endpoints the app uses', () => {
-  for (const p of ['/competitions/BSA/standings', '/competitions/PL/scorers?limit=50', '/matches?competitions=BSA,PL&dateFrom=2027-01-25&dateTo=2027-02-01']) {
-    assert.equal(req(p).allow, true, p);
+const SB = 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard';
+
+test('allows the ESPN feeds the app uses', () => {
+  for (const u of [
+    `${SB}?dates=20270125-20270201&limit=200`,
+    'https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings',
+    'https://site.web.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/statistics',
+    'https://sports.core.api.espn.com/v2/sports/soccer/leagues/bra.1/seasons/2026/types/1/athletes/268476/statistics',
+  ]) {
+    assert.equal(reason(req(u)), 'allowed', u);
   }
+  const v = req(`${SB}?dates=20270125`);
+  assert.equal(v.allow && v.upstream, `${SB}?dates=20270125`);
 });
 
-test('blocks unknown paths and methods', () => {
-  assert.deepEqual(req('/teams/86'), { allow: false, status: 404, reason: 'path' });
-  assert.deepEqual(req('/competitions/bsa/standings'), { allow: false, status: 404, reason: 'path' });
-  assert.equal((req('/matches', { method: 'POST' }) as { status: number }).status, 405);
-  assert.equal((req('/matches', { method: 'DELETE' }) as { status: number }).status, 405);
+test('blocks other hosts, schemes and paths (no open proxy)', () => {
+  assert.equal(reason(req('https://evil.example/apis/site/v2/sports/soccer/bra.1/scoreboard')), 'target-path');
+  assert.equal(reason(req('http://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings')), 'target-scheme');
+  assert.equal(reason(req('https://user:pw@site.api.espn.com/apis/v2/sports/soccer/eng.1/standings')), 'target-scheme');
+  assert.equal(reason(req('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard')), 'target-path');
+  assert.equal(reason(req('https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/../../admin')), 'target-path');
+  assert.equal(reason(req('not a url')), 'bad-target');
 });
 
-test('blocks unknown, duplicate and malformed parameters', () => {
-  assert.equal((req('/competitions/PL/scorers?limit=50&admin=1') as { reason: string }).reason, 'param:admin');
-  assert.equal((req('/competitions/PL/scorers?limit=5&limit=6') as { reason: string }).reason, 'duplicate:limit');
-  assert.equal((req('/competitions/PL/scorers?limit=9999') as { reason: string }).reason, 'invalid:limit');
-  assert.equal((req("/matches?competitions=PL';DROP") as { reason: string }).reason, 'invalid:competitions');
-  assert.equal((req('/matches?dateFrom=2027-13-45&dateTo=2027-01-01') as { reason: string }).reason, 'invalid:dateFrom');
+test('blocks unknown, duplicate and malformed upstream parameters', () => {
+  assert.equal(reason(req(`${SB}?dates=20270101&admin=1`)), 'param:admin');
+  assert.equal(reason(req(`${SB}?limit=5&limit=6`)), 'duplicate:limit');
+  assert.equal(reason(req(`${SB}?dates=2027-01-01`)), 'invalid:dates');
+  assert.equal(reason(req(`${SB}?dates=20270101-20270601`)), 'invalid:dates');
+  assert.equal(reason(req(`${SB}?limit=9999`)), 'invalid:limit');
 });
 
-test('enforces date windows', () => {
-  assert.equal((req('/matches?dateFrom=2027-01-01') as { reason: string }).reason, 'date-pair');
-  assert.equal((req('/matches?dateFrom=2027-01-01&dateTo=2027-03-01') as { reason: string }).reason, 'date-range');
-  assert.equal((req('/matches?dateFrom=2027-02-01&dateTo=2027-01-01') as { reason: string }).reason, 'date-range');
+test('only the u parameter is accepted on the proxy itself', () => {
+  const v = inspect({ method: 'GET', url: `${BASE}?u=${encodeURIComponent(SB)}&x=1`, origin: null, contentLength: null });
+  assert.equal(reason(v), 'params');
+  assert.equal(reason(inspect({ method: 'GET', url: BASE, origin: null, contentLength: null })), 'params');
 });
 
-test('blocks foreign browser origins but allows native apps and our site', () => {
-  assert.equal((req('/matches', { origin: 'https://evil.example' }) as { status: number }).status, 403);
-  assert.equal(req('/competitions/BSA/standings', { origin: 'https://truestats.app' }).allow, true);
-  assert.equal(req('/competitions/BSA/standings', { origin: null }).allow, true);
-});
-
-test('blocks oversized URLs and request bodies', () => {
-  assert.equal((req('/matches?competitions=' + 'A'.repeat(600)) as { status: number }).status, 414);
-  assert.equal((req('/competitions/BSA/standings', { contentLength: '100' }) as { status: number }).status, 413);
+test('blocks bad methods, foreign origins, big URLs and bodies', () => {
+  assert.equal(status(req(SB, { method: 'POST' })), 405);
+  assert.equal(status(req(SB, { origin: 'https://evil.example' })), 403);
+  assert.equal(reason(req(SB, { origin: 'https://truestats.app' })), 'allowed');
+  assert.equal(status(req(`${SB}?dates=${'1'.repeat(1100)}`)), 414);
+  assert.equal(status(req(SB, { contentLength: '100' })), 413);
 });
 
 test('rate limiter throttles, then bans repeat offenders', () => {

@@ -1,4 +1,4 @@
-// Shapes follow the football-data.org v4 API (only the fields the app uses).
+// App-wide data shapes. Provider adapters (src/espn.ts) map into these.
 export type Team = { id: number; name: string; shortName?: string; tla?: string; crest?: string };
 
 export type MatchStatus =
@@ -16,6 +16,7 @@ export type Match = {
   utcDate: string;
   status: MatchStatus;
   matchday: number | null;
+  clock?: string; // live match clock, e.g. "67'" or "HT"
   homeTeam: Team;
   awayTeam: Team;
   score: { fullTime: { home: number | null; away: number | null } };
@@ -42,4 +43,5 @@ export type Scorer = {
   goals: number;
   assists: number | null;
   penalties: number | null;
+  minutes?: number | null;
 };

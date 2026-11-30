@@ -18,37 +18,30 @@ First launch target: **Brasileirão 2027**, alongside the top European leagues.
 ```bash
 npm install
 npm run web        # or: npm run android / npm run ios (Expo Go)
+EXPO_PUBLIC_DEMO=1 npm run web   # generated demo data, no network
 ```
 
-Without `EXPO_PUBLIC_API_BASE` the app uses generated **demo data** and shows a banner saying so.
+## Data
 
-## Live data
+Live scores, tables and player stats come from ESPN's public soccer feeds (`src/espn.ts`); no API key is needed. ESPN's feeds are unofficial and its terms restrict commercial use, so a licensed provider is needed before launch. The adapter is the only file that would change.
 
-Stats come from [football-data.org](https://www.football-data.org/) (free tier covers every league above, including Brasileirão Série A). The app never holds the API key: it calls a proxy in `supabase/functions/football`.
+The Matches screen works like FotMob: a day picker, a Favorites card (teams you star in a league table), then one collapsible card per league, with favorite leagues first. Live scores refresh every 30 seconds.
 
-```bash
-supabase secrets set FOOTBALL_DATA_TOKEN=<key>
-supabase secrets set ALLOWED_ORIGINS=https://truestats.app,https://www.truestats.app
-supabase functions deploy football --no-verify-jwt
-```
+## Caching proxy and firewall
 
-Then set `EXPO_PUBLIC_API_BASE=https://<project>.supabase.co/functions/v1/football` (see `.env.example`).
-
-## Firewall
-
-The proxy is the app's only server-side entry point, and every request passes `supabase/functions/football/firewall.ts`:
+`supabase/functions/football` is an optional caching proxy in front of ESPN (set `EXPO_PUBLIC_API_BASE` to use it). At scale, ESPN should see one cached server, not every phone. Every request passes `firewall.ts`:
 
 1. Only `GET`/`OPTIONS`
 2. Browser requests must come from an allowed origin (native apps send none)
 3. URL length cap, no request bodies
-4. Only the endpoints the app uses
-5. Only known query parameters, each validated (league codes, dates, numbers); date windows capped at 10 days
+4. Only ESPN soccer feeds the app uses (exact hosts and path shapes), so it can't be used as an open proxy
+5. Only known upstream parameters, each validated
 6. Per-IP rate limit (60/min) with a 10-minute ban after repeated abuse
 7. Security headers on every response; block reasons are logged, never echoed
 
-The rate limiter is in memory, so it is per server instance. For launch, put the web app and API behind a CDN/WAF (e.g. Cloudflare) for network-level DDoS protection.
-
 ```bash
+supabase secrets set ALLOWED_ORIGINS=https://truestats.app,https://www.truestats.app
+supabase functions deploy football --no-verify-jwt
 npm test          # scoring + firewall
 npm run typecheck
 ```

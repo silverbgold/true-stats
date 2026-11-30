@@ -1,11 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { FavoritesProvider } from '../src/favorites';
 import { I18nProvider } from '../src/i18n';
 import { colors } from '../src/theme';
 
 export default function RootLayout() {
   return (
     <I18nProvider>
+      <FavoritesProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -17,6 +19,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="league/[code]" options={{ title: '' }} />
       </Stack>
+      </FavoritesProvider>
     </I18nProvider>
   );
 }

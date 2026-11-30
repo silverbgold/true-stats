@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fetchMatches, fetchScorers, fetchStandings, useData } from '../../src/api';
+import { fetchMatches, fetchScorers, fetchStandings, isLive, useData } from '../../src/api';
+import { useFavorites } from '../../src/favorites';
 import { useI18n } from '../../src/i18n';
 import { leagueByCode } from '../../src/leagues';
 import { colors, radius, space } from '../../src/theme';
@@ -34,6 +35,7 @@ export default function LeagueScreen() {
 
 function TableView({ code }: { code: string }) {
   const { t } = useI18n();
+  const fav = useFavorites();
   const { data, error, loading, reload } = useData(() => fetchStandings(code), [code]);
   return (
     <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.accent} />}>
@@ -54,8 +56,11 @@ function TableView({ code }: { code: string }) {
             <View key={r.team.id} style={styles.tr}>
               <Text style={styles.pos}>{r.position}</Text>
               <View style={[styles.teamCol, { flexDirection: 'row', alignItems: 'center', gap: space(2) }]}>
+                <Pressable onPress={() => fav.toggleTeam(r.team.id)} hitSlop={8}>
+                  <Text style={{ color: fav.isFavTeam(r.team.id) ? colors.gold : colors.muted, fontSize: 15 }}>{fav.isFavTeam(r.team.id) ? '★' : '☆'}</Text>
+                </Pressable>
                 <Crest team={r.team} size={18} />
-                <Text style={styles.cell} numberOfLines={1}>{r.team.shortName ?? r.team.name}</Text>
+                <Text style={[styles.cell, { flexShrink: 1 }]} numberOfLines={1}>{r.team.shortName ?? r.team.name}</Text>
               </View>
               {[r.playedGames, r.won, r.draw, r.lost, r.goalDifference].map((v, i) => (
                 <Text key={i} style={[styles.num, styles.cell]}>{i === 4 && v > 0 ? `+${v}` : v}</Text>
@@ -71,7 +76,11 @@ function TableView({ code }: { code: string }) {
 
 function MatchesView({ code }: { code: string }) {
   const { t } = useI18n();
-  const { data, error, loading, reload } = useData(() => fetchMatches([code], 7, 10), [code]);
+  const { data, error, loading, reload } = useData(() => {
+    const from = new Date(); from.setDate(from.getDate() - 6);
+    const to = new Date(); to.setDate(to.getDate() + 7);
+    return fetchMatches([code], from, to);
+  }, [code], (d) => (d.some(isLive) ? 30_000 : null));
   const recent = (data ?? []).filter((m) => m.status === 'FINISHED').reverse();
   const upcoming = (data ?? []).filter((m) => m.status !== 'FINISHED');
   return (
@@ -83,13 +92,13 @@ function MatchesView({ code }: { code: string }) {
       {upcoming.length > 0 && (
         <>
           <Text style={ui.section}>{t.upcoming}</Text>
-          <Card>{upcoming.map((m) => <MatchRow key={m.id} m={m} showLeague={false} />)}</Card>
+          <Card style={{ padding: 0 }}>{upcoming.map((m, i) => <MatchRow key={m.id} m={m} last={i === upcoming.length - 1} />)}</Card>
         </>
       )}
       {recent.length > 0 && (
         <>
           <Text style={ui.section}>{t.recent}</Text>
-          <Card>{recent.map((m) => <MatchRow key={m.id} m={m} showLeague={false} />)}</Card>
+          <Card style={{ padding: 0 }}>{recent.map((m, i) => <MatchRow key={m.id} m={m} last={i === recent.length - 1} />)}</Card>
         </>
       )}
     </ScrollView>

@@ -55,34 +55,38 @@ export function Crest({ team, size = 20 }: { team: Team; size?: number }) {
   );
 }
 
-export function MatchRow({ m, showLeague = true }: { m: Match; showLeague?: boolean }) {
+/** One match, laid out as: status · home team · score · away team. */
+export function MatchRow({ m, showLeague = false, last = false }: { m: Match; showLeague?: boolean; last?: boolean }) {
   const { t, lang } = useI18n();
   const live = m.status === 'IN_PLAY' || m.status === 'PAUSED';
   const done = m.status === 'FINISHED';
+  const off = m.status === 'POSTPONED' || m.status === 'CANCELLED' || m.status === 'SUSPENDED';
   const time = new Date(m.utcDate).toLocaleTimeString(localeTag(lang), { hour: '2-digit', minute: '2-digit' });
   const league = leagueByCode(m.competition.code);
+  const started = live || done;
   return (
-    <View style={s.match}>
-      <View style={s.matchMeta}>
-        {live ? <Text style={s.live}>{t.live}</Text> : <Text style={s.muted}>{done ? t.full : time}</Text>}
-        {showLeague && <Text style={s.leagueTag}>{league?.flag ?? ''} {m.competition.code}</Text>}
+    <View style={[s.match, last && { borderBottomWidth: 0 }]}>
+      <View style={[s.pill, live && s.pillLive]}>
+        <Text style={[s.pillText, live && s.pillTextLive]} numberOfLines={1}>
+          {live ? m.clock || t.live : done ? t.full : off ? 'PP' : ''}
+        </Text>
       </View>
-      <View style={{ flex: 1, gap: space(1.5) }}>
-        <TeamLine team={m.homeTeam} goals={m.score.fullTime.home} />
-        <TeamLine team={m.awayTeam} goals={m.score.fullTime.away} />
+      <View style={s.side}>
+        <Text style={[s.teamName, { textAlign: 'right' }]} numberOfLines={1}>
+          {m.homeTeam.shortName ?? m.homeTeam.name}
+        </Text>
+        <Crest team={m.homeTeam} />
       </View>
-    </View>
-  );
-}
-
-function TeamLine({ team, goals }: { team: Team; goals: number | null }) {
-  return (
-    <View style={s.teamLine}>
-      <Crest team={team} />
-      <Text style={s.teamName} numberOfLines={1}>
-        {team.shortName ?? team.name}
+      <Text style={[s.score, live && { color: colors.accent }, !started && s.kickoff]}>
+        {started ? `${m.score.fullTime.home ?? 0} - ${m.score.fullTime.away ?? 0}` : time}
       </Text>
-      <Text style={s.score}>{goals ?? ''}</Text>
+      <View style={[s.side, { justifyContent: 'flex-start' }]}>
+        <Crest team={m.awayTeam} />
+        <Text style={s.teamName} numberOfLines={1}>
+          {m.awayTeam.shortName ?? m.awayTeam.name}
+        </Text>
+      </View>
+      {showLeague ? <Text style={s.leagueTag}>{league?.flag}</Text> : null}
     </View>
   );
 }
@@ -98,11 +102,14 @@ export const s = StyleSheet.create({
   buttonText: { color: colors.bg, fontWeight: '700', fontSize: 15 },
   crestFallback: { backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   crestText: { color: colors.text, fontWeight: '700' },
-  match: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(3), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, gap: space(3) },
-  matchMeta: { width: 64, gap: space(1) },
-  live: { color: colors.danger, fontWeight: '800', fontSize: 12 },
-  leagueTag: { color: colors.muted, fontSize: 11 },
-  teamLine: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
-  teamName: { color: colors.text, fontSize: 15, flex: 1 },
-  score: { color: colors.text, fontSize: 16, fontWeight: '700', minWidth: 20, textAlign: 'right' },
+  match: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(4), paddingHorizontal: space(3), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, gap: space(2) },
+  pill: { width: 40, height: 24, borderRadius: 8, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  pillLive: { backgroundColor: colors.accent },
+  pillText: { color: colors.muted, fontSize: 11, fontWeight: '700' },
+  pillTextLive: { color: colors.bg },
+  side: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space(2), minWidth: 0 },
+  leagueTag: { color: colors.muted, fontSize: 12 },
+  teamName: { color: colors.text, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  score: { color: colors.text, fontSize: 16, fontWeight: '800', width: 58, textAlign: 'center' },
+  kickoff: { color: colors.muted, fontSize: 13, fontWeight: '600' },
 });
