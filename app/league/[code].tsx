@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fetchMatches, fetchScorers, fetchStandings, isLive, useData } from '../../src/api';
+import { fetchMatches, fetchScorers, fetchStandings, isLive, localDayKey, useData } from '../../src/api';
 import { useFavorites } from '../../src/favorites';
-import { useI18n } from '../../src/i18n';
+import { localeTag, useI18n } from '../../src/i18n';
 import { leagueByCode } from '../../src/leagues';
 import { colors, radius, space } from '../../src/theme';
+import { Match } from '../../src/types';
 import { Card, Crest, DemoBanner, ErrorBox, Loading, MatchRow, s as ui } from '../../src/ui';
 
 type Tab = 'table' | 'matches' | 'scorers';
@@ -75,32 +76,59 @@ function TableView({ code }: { code: string }) {
 }
 
 function MatchesView({ code }: { code: string }) {
-  const { t } = useI18n();
-  const { data, error, loading, reload } = useData(() => {
-    const from = new Date(); from.setDate(from.getDate() - 6);
-    const to = new Date(); to.setDate(to.getDate() + 7);
-    return fetchMatches([code], from, to);
-  }, [code], (d) => (d.some(isLive) ? 30_000 : null));
-  const recent = (data ?? []).filter((m) => m.status === 'FINISHED').reverse();
-  const upcoming = (data ?? []).filter((m) => m.status !== 'FINISHED');
+  const { t, lang } = useI18n();
+  // Live scores refresh every 30 seconds while any match is in play.
+  const { data, error, loading, reload } = useData(
+    () => {
+      const from = new Date();
+      from.setDate(from.getDate() - 6);
+      const to = new Date();
+      to.setDate(to.getDate() + 7);
+      return fetchMatches([code], from, to);
+    },
+    [code],
+    (d) => (d.some(isLive) ? 30_000 : null),
+  );
+
+  // One card per day, like the main Matches screen; today and live days first.
+  const days = useMemo(() => {
+    const byDay = new Map<string, Match[]>();
+    (data ?? []).forEach((m) => {
+      const k = localDayKey(new Date(m.utcDate));
+      byDay.set(k, [...(byDay.get(k) ?? []), m]);
+    });
+    return [...byDay.entries()];
+  }, [data]);
+
+  const todayKey = localDayKey(new Date());
+  const label = (m: Match) =>
+    localDayKey(new Date(m.utcDate)) === todayKey
+      ? t.today
+      : (() => {
+          const x = new Date(m.utcDate).toLocaleDateString(localeTag(lang), { weekday: 'long', day: 'numeric', month: 'short' });
+          return x.charAt(0).toUpperCase() + x.slice(1);
+        })();
+
   return (
     <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.accent} />}>
       <DemoBanner />
       {loading && !data ? <Loading /> : null}
       {error ? <ErrorBox onRetry={reload} /> : null}
       {data && data.length === 0 ? <Text style={ui.muted}>{t.noMatches}</Text> : null}
-      {upcoming.length > 0 && (
-        <>
-          <Text style={ui.section}>{t.upcoming}</Text>
-          <Card style={{ padding: 0 }}>{upcoming.map((m, i) => <MatchRow key={m.id} m={m} last={i === upcoming.length - 1} />)}</Card>
-        </>
-      )}
-      {recent.length > 0 && (
-        <>
-          <Text style={ui.section}>{t.recent}</Text>
-          <Card style={{ padding: 0 }}>{recent.map((m, i) => <MatchRow key={m.id} m={m} last={i === recent.length - 1} />)}</Card>
-        </>
-      )}
+      {days.map(([key, matches]) => {
+        const live = matches.filter(isLive).length;
+        return (
+          <View key={key} style={styles.dayCard}>
+            <View style={styles.dayHeader}>
+              <Text style={[styles.dayTitle, key === todayKey && { color: colors.accent }]}>{label(matches[0])}</Text>
+              {live ? <Text style={styles.liveCount}>{live} LIVE</Text> : null}
+            </View>
+            {matches.map((m, i) => (
+              <MatchRow key={m.id} m={m} last={i === matches.length - 1} />
+            ))}
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -138,6 +166,10 @@ function ScorersView({ code }: { code: string }) {
 }
 
 const styles = StyleSheet.create({
+  dayCard: { backgroundColor: colors.card, borderRadius: radius + 4, borderWidth: 1, borderColor: colors.border, marginBottom: space(4), overflow: 'hidden' },
+  dayHeader: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3.5), paddingHorizontal: space(4), backgroundColor: colors.cardAlt },
+  dayTitle: { color: colors.text, fontSize: 15, fontWeight: '800', flex: 1 },
+  liveCount: { color: colors.bg, backgroundColor: colors.accent, fontSize: 10, fontWeight: '900', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
   page: { padding: space(4), maxWidth: 720, width: '100%', alignSelf: 'center' },
   tabs: { flexDirection: 'row', gap: space(2), paddingHorizontal: space(4), paddingTop: space(3), maxWidth: 720, width: '100%', alignSelf: 'center' },
   tab: { flex: 1, paddingVertical: space(2.5), borderRadius: radius, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },

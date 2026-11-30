@@ -8,6 +8,7 @@ import { colors, radius, space } from '../../src/theme';
 import { Match } from '../../src/types';
 import { DemoBanner, ErrorBox, Loading, MatchRow, s as ui } from '../../src/ui';
 
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const CODES = LEAGUES.map((l) => l.code);
 const DAY_OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
 
@@ -54,18 +55,20 @@ export default function MatchesScreen() {
     if (o === 1) return t.tomorrow;
     const d = new Date();
     d.setDate(d.getDate() + o);
-    return d.toLocaleDateString(localeTag(lang), { weekday: 'short', day: 'numeric' });
+    return cap(d.toLocaleDateString(localeTag(lang), { weekday: 'short', day: 'numeric' }));
   };
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.daysBar} contentContainerStyle={styles.days}>
+      <View style={styles.daysBar}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
         {DAY_OFFSETS.map((o) => (
           <Pressable key={o} onPress={() => setOffset(o)} style={[styles.day, offset === o && styles.dayActive]}>
             <Text style={[styles.dayText, offset === o && styles.dayTextActive]}>{dayLabel(o)}</Text>
           </Pressable>
         ))}
       </ScrollView>
+      </View>
 
       <ScrollView
         contentContainerStyle={styles.page}
@@ -136,11 +139,11 @@ function LeagueCard(props: {
 }
 
 const styles = StyleSheet.create({
-  daysBar: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  days: { paddingHorizontal: space(3), paddingVertical: space(2.5), gap: space(2) },
+  daysBar: { height: 56, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  days: { paddingHorizontal: space(3), gap: space(2), alignItems: 'center' },
   day: { paddingVertical: space(2), paddingHorizontal: space(3.5), borderRadius: 999 },
   dayActive: { backgroundColor: colors.accent },
-  dayText: { color: colors.muted, fontSize: 14, fontWeight: '600', textTransform: 'capitalize' },
+  dayText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   dayTextActive: { color: colors.bg, fontWeight: '800' },
   page: { padding: space(3), maxWidth: 720, width: '100%', alignSelf: 'center' },
   section: {

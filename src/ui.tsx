@@ -68,7 +68,7 @@ export function MatchRow({ m, showLeague = false, last = false }: { m: Match; sh
     <View style={[s.match, last && { borderBottomWidth: 0 }]}>
       <View style={[s.pill, live && s.pillLive]}>
         <Text style={[s.pillText, live && s.pillTextLive]} numberOfLines={1}>
-          {live ? m.clock || t.live : done ? t.full : off ? 'PP' : ''}
+          {live ? m.clock || '●' : done ? t.full : off ? 'PP' : ''}
         </Text>
       </View>
       <View style={s.side}>
@@ -103,7 +103,7 @@ export const s = StyleSheet.create({
   crestFallback: { backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   crestText: { color: colors.text, fontWeight: '700' },
   match: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(4), paddingHorizontal: space(3), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, gap: space(2) },
-  pill: { width: 40, height: 24, borderRadius: 8, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  pill: { width: 44, height: 24, borderRadius: 8, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   pillLive: { backgroundColor: colors.accent },
   pillText: { color: colors.muted, fontSize: 11, fontWeight: '700' },
   pillTextLive: { color: colors.bg },
