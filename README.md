@@ -10,7 +10,7 @@ First launch target: **Brasileirão 2027**, alongside the top European leagues.
 | --- | --- |
 | Matches | Recent results, live and upcoming matches across all leagues, filterable by league |
 | Leagues | Brasileirão, Premier League, LaLiga, Champions League, Serie A, Bundesliga, Ligue 1, Primeira Liga, Eredivisie: table, matches, top scorers |
-| Truth Check | Check a claim ("he has at least 10 goals") against the real numbers, with context (penalties, per-game rate) |
+| Ranking | **Players**: per-league leaderboard, points from a published formula (non-penalty goal 10, penalty goal 5, assist 7), with each row's sum shown. **World teams**: every club in every league on one table: (points per game × 20 + goal difference per game × 10) × published league strength |
 | Settings | Language (pt / en / es, defaults to the phone's language) and data source |
 
 ## Run it
@@ -49,6 +49,10 @@ The proxy is the app's only server-side entry point, and every request passes `s
 The rate limiter is in memory, so it is per server instance. For launch, put the web app and API behind a CDN/WAF (e.g. Cloudflare) for network-level DDoS protection.
 
 ```bash
-npm run test:firewall
+npm test          # scoring + firewall
 npm run typecheck
 ```
+
+## Scoring
+
+All formulas live in `src/scoring.ts` and are unit-tested in `src/scoring.test.ts`. Every leaderboard row prints its own calculation so anyone can check it by hand.

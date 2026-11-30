@@ -20,8 +20,8 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: t.matches, headerTitle: 'True Stats', tabBarIcon: icon('⚽') }} />
-      <Tabs.Screen name="leagues" options={{ title: t.leagues, tabBarIcon: icon('🏆') }} />
-      <Tabs.Screen name="truth" options={{ title: t.truthCheck, tabBarIcon: icon('✓') }} />
+      <Tabs.Screen name="ranking" options={{ title: t.ranking, tabBarIcon: icon('🏆') }} />
+      <Tabs.Screen name="leagues" options={{ title: t.leagues, tabBarIcon: icon('📋') }} />
       <Tabs.Screen name="settings" options={{ title: t.settings, tabBarIcon: icon('⚙') }} />
     </Tabs>
   );
