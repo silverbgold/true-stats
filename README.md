@@ -21,6 +21,15 @@ npm run web        # or: npm run android / npm run ios (Expo Go)
 EXPO_PUBLIC_DEMO=1 npm run web   # generated demo data, no network
 ```
 
+## Website
+
+The web app is live at **https://silverbgold.github.io/true-stats/**. GitHub Pages publishes the root of `main`, so to update it:
+
+```bash
+npm run build:pages   # rebuilds web/ and 404.html
+git add web 404.html && git commit -m "Update website" && git push
+```
+
 ## Data
 
 Live scores, tables and player stats come from ESPN's public soccer feeds (`src/espn.ts`); no API key is needed. ESPN's feeds are unofficial and its terms restrict commercial use, so a licensed provider is needed before launch. The adapter is the only file that would change.

@@ -4,9 +4,10 @@
     "strict": true
   },
   "exclude": [
+    "**/*.test.ts",
+    "dist",
     "node_modules",
     "supabase",
-    "dist",
-    "**/*.test.ts"
+    "web"
   ]
 }
