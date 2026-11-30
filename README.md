@@ -23,11 +23,11 @@ EXPO_PUBLIC_DEMO=1 npm run web   # generated demo data, no network
 
 ## Website
 
-The web app is live at **https://silverbgold.github.io/true-stats/**. GitHub Pages publishes the root of `main`, so to update it:
+The web app is live at **https://silverbgold.github.io/true-stats/** (live ESPN data), with a demo copy on generated data at **https://silverbgold.github.io/true-stats/demo/**. GitHub Pages publishes the root of `main`, so to update it:
 
 ```bash
-npm run build:pages   # rebuilds web/ and 404.html
-git add web 404.html && git commit -m "Update website" && git push
+npm run build:pages   # rebuilds web/, demo/ and 404.html
+git add web demo 404.html && git commit -m "Update website" && git push
 ```
 
 ## Data

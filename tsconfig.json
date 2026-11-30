@@ -5,6 +5,7 @@
   },
   "exclude": [
     "**/*.test.ts",
+    "demo",
     "dist",
     "node_modules",
     "supabase",
