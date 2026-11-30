@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "True Stats",
+    "slug": "true-stats",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.truestats.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1F17",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.truestats.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single",
+      "name": "True Stats",
+      "themeColor": "#0B1F17"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-localization"
+    ],
+    "scheme": "truestats",
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
