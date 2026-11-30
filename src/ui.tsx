@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { isDemo } from './api';
 import { localeTag, useI18n } from './i18n';
@@ -52,6 +52,28 @@ export function Crest({ team, size = 20 }: { team: Team; size?: number }) {
   return (
     <View style={[s.crestFallback, { width: size, height: size, borderRadius: size / 2 }]}>
       <Text style={[s.crestText, { fontSize: size * 0.45 }]}>{(team.tla ?? team.name).slice(0, 1)}</Text>
+    </View>
+  );
+}
+
+/** Player photo (or initials when there is none) with a mini team crest on the corner. */
+export function PlayerAvatar({ name, photo, team, size = 44 }: { name: string; photo?: string; team: Team; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const parts = name.trim().split(/\s+/);
+  const initials = ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  const crest = Math.round(size * 0.42);
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+        {photo && !broken ? (
+          <Image source={{ uri: photo }} onError={() => setBroken(true)} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={name} />
+        ) : (
+          <Text style={[s.avatarText, { fontSize: size * 0.36 }]}>{initials}</Text>
+        )}
+      </View>
+      <View style={[s.avatarCrest, { width: crest + 4, height: crest + 4, borderRadius: (crest + 4) / 2 }]}>
+        <Crest team={team} size={crest} />
+      </View>
     </View>
   );
 }
@@ -115,6 +137,9 @@ export const s = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13 },
   button: { backgroundColor: colors.accent, borderRadius: radius, paddingVertical: space(3), paddingHorizontal: space(5), alignItems: 'center' },
   buttonText: { color: colors.bg, fontWeight: '700', fontSize: 15 },
+  avatar: { backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarText: { color: colors.text, fontWeight: '800' },
+  avatarCrest: { position: 'absolute', right: -4, bottom: -4, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   crestFallback: { backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
   crestText: { color: colors.text, fontWeight: '700' },
   match: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(4), paddingHorizontal: space(3), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, gap: space(2) },

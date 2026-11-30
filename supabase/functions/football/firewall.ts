@@ -30,7 +30,6 @@ export type Verdict =
 const UPSTREAMS: { host: string; path: RegExp; params: string[] }[] = [
   { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/scoreboard$/, params: ['dates', 'limit'] },
   { host: 'site.api.espn.com', path: /^\/apis\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/standings$/, params: [] },
-  { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/teams\/\d{1,10}$/, params: [] },
   { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/teams\/\d{1,10}\/schedule$/, params: ['fixture'] },
   { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/teams\/\d{1,10}\/roster$/, params: [] },
   { host: 'site.web.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/statistics$/, params: [] },

@@ -37,7 +37,7 @@ export type TableRow = {
 };
 
 export type Scorer = {
-  player: { id: number; name: string };
+  player: { id: number; name: string; photo?: string };
   team: Team;
   playedMatches: number | null;
   goals: number;

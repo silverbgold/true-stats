@@ -17,7 +17,6 @@ test('allows the ESPN feeds the app uses', () => {
     'https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings',
     'https://site.web.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/statistics',
     'https://sports.core.api.espn.com/v2/sports/soccer/leagues/bra.1/seasons/2026/types/1/athletes/268476/statistics',
-    'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819',
     'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/schedule',
     'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/schedule?fixture=true',
     'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/roster',

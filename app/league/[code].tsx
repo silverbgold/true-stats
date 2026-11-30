@@ -7,7 +7,7 @@ import { localeTag, useI18n } from '../../src/i18n';
 import { leagueByCode } from '../../src/leagues';
 import { colors, radius, space } from '../../src/theme';
 import { Match } from '../../src/types';
-import { Card, Crest, DemoBanner, ErrorBox, Loading, MatchRow, s as ui, TeamLink } from '../../src/ui';
+import { Card, Crest, DemoBanner, ErrorBox, Loading, MatchRow, PlayerAvatar, s as ui, TeamLink } from '../../src/ui';
 
 type Tab = 'table' | 'matches' | 'scorers';
 
@@ -149,6 +149,7 @@ function ScorersView({ code }: { code: string }) {
         return (
           <Card key={sc.player.id} style={styles.scorer}>
             <Text style={styles.rank}>{i + 1}</Text>
+            <PlayerAvatar name={sc.player.name} photo={sc.player.photo} team={sc.team} />
             <View style={{ flex: 1 }}>
               <Text style={styles.player}>{sc.player.name}</Text>
               <Text style={ui.muted}>

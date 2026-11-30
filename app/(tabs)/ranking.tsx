@@ -12,7 +12,7 @@ import {
   TEAM_POINTS,
 } from '../../src/scoring';
 import { colors, radius, space } from '../../src/theme';
-import { Card, DemoBanner, ErrorBox, Loading, s as ui, TeamLink } from '../../src/ui';
+import { Card, DemoBanner, ErrorBox, Loading, PlayerAvatar, s as ui, TeamLink } from '../../src/ui';
 
 type Mode = 'players' | 'teams';
 const TABLE_LEAGUES = LEAGUES.filter((l) => l.code !== 'CL'); // a cup has no league table
@@ -66,6 +66,7 @@ function PlayersBoard() {
         <Card style={{ padding: 0 }}>
           <View style={[styles.tr, styles.th]}>
             <Text style={[styles.rank, styles.hd]}>#</Text>
+            <View style={styles.avatarCell} />
             <Text style={[styles.name, styles.hd]}>{t.players}</Text>
             {[t.played, t.colNpg, t.colPen, t.colAst].map((h) => (
               <Text key={h} style={[styles.num, styles.hd]}>{h}</Text>
@@ -75,6 +76,9 @@ function PlayersBoard() {
           {data.map((r) => (
             <View key={r.scorer.player.id} style={styles.tr}>
               <RankBadge rank={r.rank} />
+              <TeamLink team={r.scorer.team} league={code} style={styles.avatarCell}>
+                <PlayerAvatar name={r.scorer.player.name} photo={r.scorer.player.photo} team={r.scorer.team} />
+              </TeamLink>
               <View style={styles.name}>
                 <Text style={styles.primary} numberOfLines={1}>{r.scorer.player.name}</Text>
                 <Text style={ui.muted} numberOfLines={1}>{r.scorer.team.shortName ?? r.scorer.team.name}</Text>
@@ -199,13 +203,14 @@ const styles = StyleSheet.create({
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: space(3), paddingHorizontal: space(3), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   th: { backgroundColor: colors.cardAlt, borderTopLeftRadius: radius, borderTopRightRadius: radius, paddingVertical: space(2.5) },
   hd: { color: colors.muted, fontSize: 12, fontWeight: '700' },
-  rank: { width: 26 },
+  rank: { width: 24 },
+  avatarCell: { width: 44, marginRight: space(3) },
   rankText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   name: { flex: 1, minWidth: 0, paddingRight: space(1) },
   primary: { color: colors.text, fontSize: 15, fontWeight: '700' },
   math: { color: colors.accent, fontSize: 11, marginTop: 2, opacity: 0.85 },
   cell: { color: colors.text, fontSize: 14 },
-  num: { width: 28, textAlign: 'center' },
+  num: { width: 26, textAlign: 'center' },
   wide: { width: 44, textAlign: 'center' },
   pts: { width: 44, textAlign: 'right' },
   ptsValue: { color: colors.accent, fontSize: 17, fontWeight: '900' },

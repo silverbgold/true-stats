@@ -173,7 +173,8 @@ export async function espnScorers(code: string): Promise<Scorer[]> {
       const goals = stat('offensive', 'totalGoals');
       if (goals == null) return null;
       return {
-        player: { id: num(ath.id), name: ath.displayName ?? ath.shortName ?? '?' },
+        // ESPN only has headshots for some players; the app shows initials for the rest.
+        player: { id: num(ath.id), name: ath.displayName ?? ath.shortName ?? '?', photo: ath.headshot?.href },
         team: team(ath.team),
         playedMatches: stat('general', 'appearances'),
         goals,
@@ -194,15 +195,15 @@ const POSITIONS: Record<string, SquadPlayer['position']> = { G: 'GK', D: 'DEF', 
 
 export async function espnTeam(code: string, id: number): Promise<TeamProfile> {
   const base = `${SITE}/${slug(code)}/teams/${id}`;
-  const [info, results, fixtures, roster] = await Promise.all([
-    get(base),
+  // ESPN's main team feed (`/teams/{id}`) doesn't allow browser requests, so the header
+  // details (name, crest, colour, record, standing) come from the schedule feed instead.
+  const [results, fixtures, roster] = await Promise.all([
     get(`${base}/schedule`),
     get(`${base}/schedule?fixture=true`).catch(() => null),
     get(`${base}/roster`).catch(() => null),
   ]);
-  const t = info?.team ?? {};
-  const total = t.record?.items?.find((i: Json) => i.type === 'total')?.summary as string | undefined;
-  const [w, d, l] = (total ?? '').split('-').map(Number);
+  const t = results?.team ?? fixtures?.team ?? {};
+  const [w, d, l] = String(t.recordSummary ?? '').split('-').map(Number);
   const toMatches = (data: Json) => (data?.events ?? []).map((ev: Json) => eventToMatch(ev, code));
   const done = toMatches(results).filter((m: Match) => m.status === 'FINISHED');
   const upcoming = [...toMatches(fixtures), ...toMatches(results).filter((m: Match) => m.status !== 'FINISHED')];
