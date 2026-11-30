@@ -1,9 +1,9 @@
 // Data layer. Live data comes from ESPN (src/espn.ts). Set EXPO_PUBLIC_DEMO=1
 // to run on generated demo data instead (e.g. for screenshots or offline work).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { demoMatches, demoScorers, demoStandings } from './demo';
-import { espnMatches, espnScorers, espnStandings } from './espn';
-import { Match, Scorer, TableRow } from './types';
+import { demoMatches, demoScorers, demoStandings, demoTeam } from './demo';
+import { espnMatches, espnScorers, espnStandings, espnTeam } from './espn';
+import { Match, Scorer, TableRow, TeamProfile } from './types';
 
 export const isDemo = process.env.EXPO_PUBLIC_DEMO === '1';
 
@@ -13,6 +13,10 @@ export async function fetchStandings(code: string): Promise<TableRow[]> {
 
 export async function fetchScorers(code: string): Promise<Scorer[]> {
   return isDemo ? demoScorers(code) : espnScorers(code);
+}
+
+export async function fetchTeam(code: string, id: number): Promise<TeamProfile> {
+  return isDemo ? demoTeam(code, id) : espnTeam(code, id);
 }
 
 export async function fetchMatches(codes: string[], from: Date, to: Date): Promise<Match[]> {

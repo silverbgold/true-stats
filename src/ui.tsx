@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { isDemo } from './api';
 import { localeTag, useI18n } from './i18n';
 import { leagueByCode } from './leagues';
@@ -55,6 +56,20 @@ export function Crest({ team, size = 20 }: { team: Team; size?: number }) {
   );
 }
 
+/** Wraps anything that names a team; tapping it opens that team's profile. */
+export function TeamLink({ team, league, style, children }: { team: Team; league: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.push({ pathname: '/team/[league]/[id]', params: { league, id: String(team.id) } })}
+      style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 /** One match, laid out as: status · home team · score · away team. */
 export function MatchRow({ m, showLeague = false, last = false }: { m: Match; showLeague?: boolean; last?: boolean }) {
   const { t, lang } = useI18n();
@@ -71,21 +86,21 @@ export function MatchRow({ m, showLeague = false, last = false }: { m: Match; sh
           {live ? m.clock || '●' : done ? t.full : off ? 'PP' : ''}
         </Text>
       </View>
-      <View style={s.side}>
+      <TeamLink team={m.homeTeam} league={m.competition.code} style={s.side}>
         <Text style={[s.teamName, { textAlign: 'right' }]} numberOfLines={1}>
           {m.homeTeam.shortName ?? m.homeTeam.name}
         </Text>
         <Crest team={m.homeTeam} />
-      </View>
+      </TeamLink>
       <Text style={[s.score, live && { color: colors.accent }, !started && s.kickoff]}>
         {started ? `${m.score.fullTime.home ?? 0} - ${m.score.fullTime.away ?? 0}` : time}
       </Text>
-      <View style={[s.side, { justifyContent: 'flex-start' }]}>
+      <TeamLink team={m.awayTeam} league={m.competition.code} style={[s.side, { justifyContent: 'flex-start' }]}>
         <Crest team={m.awayTeam} />
         <Text style={s.teamName} numberOfLines={1}>
           {m.awayTeam.shortName ?? m.awayTeam.name}
         </Text>
-      </View>
+      </TeamLink>
       {showLeague ? <Text style={s.leagueTag}>{league?.flag}</Text> : null}
     </View>
   );

@@ -12,7 +12,7 @@ import {
   TEAM_POINTS,
 } from '../../src/scoring';
 import { colors, radius, space } from '../../src/theme';
-import { Card, DemoBanner, ErrorBox, Loading, s as ui } from '../../src/ui';
+import { Card, DemoBanner, ErrorBox, Loading, s as ui, TeamLink } from '../../src/ui';
 
 type Mode = 'players' | 'teams';
 const TABLE_LEAGUES = LEAGUES.filter((l) => l.code !== 'CL'); // a cup has no league table
@@ -139,13 +139,13 @@ function TeamsBoard() {
             <View key={`${r.league}-${r.row.team.id}`} style={styles.tr}>
               <RankBadge rank={r.rank} />
               <View style={styles.name}>
-                <View>
+                <TeamLink team={r.row.team} league={r.league}>
                   <Text style={styles.primary} numberOfLines={1}>{r.row.team.shortName ?? r.row.team.name}</Text>
                   <Text style={ui.muted}>{leagueByCode(r.league)?.flag} {r.league}</Text>
                   <Text style={styles.math}>
                     ({r.pointsPerGame.toFixed(2)}×{TEAM_POINTS.perPointPerGame} {r.goalDiffPerGame < 0 ? '−' : '+'} {Math.abs(r.goalDiffPerGame).toFixed(2)}×{TEAM_POINTS.perGoalDiffPerGame}) ×{r.strength.toFixed(2)}
                   </Text>
-                </View>
+                </TeamLink>
               </View>
               <Text style={[styles.num, styles.cell]}>{r.row.playedGames}</Text>
               <Text style={[styles.wide, styles.cell]}>{r.pointsPerGame.toFixed(2)}</Text>

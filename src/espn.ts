@@ -2,7 +2,7 @@
 // No API key is needed and the feeds allow browser (CORS) requests.
 // These feeds are undocumented, so every field is read defensively.
 import { leagueByCode } from './leagues';
-import type { Match, MatchStatus, Scorer, TableRow, Team } from './types';
+import type { Match, MatchStatus, Scorer, SquadPlayer, TableRow, Team, TeamProfile } from './types';
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const SITE_WEB = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer';
@@ -16,10 +16,24 @@ const via = (url: string) => (PROXY ? `${PROXY}?u=${encodeURIComponent(url)}` : 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
 
+// Short in-memory cache so opening a team or switching tabs doesn't refetch.
+// Scoreboards are never cached here: live scores must stay fresh.
+const cache = new Map<string, { at: number; data: Promise<Json> }>();
+const TTL_MS = 5 * 60_000;
+
 async function get(url: string): Promise<Json> {
-  const res = await fetch(via(url));
-  if (!res.ok) throw new Error(`ESPN ${res.status}`);
-  return res.json();
+  const live = url.includes('/scoreboard');
+  const hit = cache.get(url);
+  if (!live && hit && Date.now() - hit.at < TTL_MS) return hit.data;
+  const data = fetch(via(url)).then((res) => {
+    if (!res.ok) throw new Error(`ESPN ${res.status}`);
+    return res.json();
+  });
+  if (!live) {
+    cache.set(url, { at: Date.now(), data });
+    data.catch(() => cache.delete(url));
+  }
+  return data;
 }
 
 const slug = (code: string) => {
@@ -29,6 +43,8 @@ const slug = (code: string) => {
 };
 
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(v ?? NaN));
+// Scores arrive as "2" on scoreboards and as { value: 2 } on team schedules.
+const score = (v: Json) => (v && typeof v === 'object' ? num(v.value) : num(v));
 
 function team(t: Json): Team {
   return {
@@ -56,7 +72,6 @@ function status(t: Json): MatchStatus {
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
 
 export async function espnMatches(code: string, from: Date, to: Date): Promise<Match[]> {
-  const league = leagueByCode(code);
   // ESPN rejects date ranges, so ask for each day and merge.
   const days: Date[] = [];
   for (const d = new Date(from); d <= to; d.setUTCDate(d.getUTCDate() + 1)) days.push(new Date(d));
@@ -68,24 +83,28 @@ export async function espnMatches(code: string, from: Date, to: Date): Promise<M
     seen.add(id);
     return true;
   });
-  return events.map((ev: Json): Match => {
-    const comp = ev.competitions?.[0] ?? {};
-    const home = comp.competitors?.find((c: Json) => c.homeAway === 'home') ?? comp.competitors?.[0];
-    const away = comp.competitors?.find((c: Json) => c.homeAway === 'away') ?? comp.competitors?.[1];
-    const st = status(ev.status?.type);
-    const started = st === 'IN_PLAY' || st === 'PAUSED' || st === 'FINISHED';
-    return {
-      id: num(ev.id),
-      utcDate: ev.date,
-      status: st,
-      matchday: null,
-      clock: st === 'PAUSED' ? 'HT' : st === 'IN_PLAY' ? ev.status?.displayClock : undefined,
-      homeTeam: team(home?.team),
-      awayTeam: team(away?.team),
-      score: { fullTime: started ? { home: num(home?.score), away: num(away?.score) } : { home: null, away: null } },
-      competition: { code, name: league?.name ?? code },
-    };
-  });
+  return events.map((ev: Json) => eventToMatch(ev, code));
+}
+
+function eventToMatch(ev: Json, code: string): Match {
+  const league = leagueByCode(code);
+  const comp = ev.competitions?.[0] ?? {};
+  const home = comp.competitors?.find((c: Json) => c.homeAway === 'home') ?? comp.competitors?.[0];
+  const away = comp.competitors?.find((c: Json) => c.homeAway === 'away') ?? comp.competitors?.[1];
+  const stat = ev.status ?? comp.status;
+  const st = status(stat?.type);
+  const started = st === 'IN_PLAY' || st === 'PAUSED' || st === 'FINISHED';
+  return {
+    id: num(ev.id),
+    utcDate: ev.date,
+    status: st,
+    matchday: null,
+    clock: st === 'PAUSED' ? 'HT' : st === 'IN_PLAY' ? stat?.displayClock : undefined,
+    homeTeam: team(home?.team),
+    awayTeam: team(away?.team),
+    score: { fullTime: started ? { home: score(home?.score), away: score(away?.score) } : { home: null, away: null } },
+    competition: { code, name: league?.name ?? code },
+  };
 }
 
 // ---------- League table ----------
@@ -167,4 +186,46 @@ export async function espnScorers(code: string): Promise<Scorer[]> {
     }
   });
   return rows.filter((r): r is Scorer => r !== null).sort((a, b) => b.goals - a.goals);
+}
+
+// ---------- Team profile ----------
+
+const POSITIONS: Record<string, SquadPlayer['position']> = { G: 'GK', D: 'DEF', M: 'MID', F: 'FWD' };
+
+export async function espnTeam(code: string, id: number): Promise<TeamProfile> {
+  const base = `${SITE}/${slug(code)}/teams/${id}`;
+  const [info, results, fixtures, roster] = await Promise.all([
+    get(base),
+    get(`${base}/schedule`),
+    get(`${base}/schedule?fixture=true`).catch(() => null),
+    get(`${base}/roster`).catch(() => null),
+  ]);
+  const t = info?.team ?? {};
+  const total = t.record?.items?.find((i: Json) => i.type === 'total')?.summary as string | undefined;
+  const [w, d, l] = (total ?? '').split('-').map(Number);
+  const toMatches = (data: Json) => (data?.events ?? []).map((ev: Json) => eventToMatch(ev, code));
+  const done = toMatches(results).filter((m: Match) => m.status === 'FINISHED');
+  const upcoming = [...toMatches(fixtures), ...toMatches(results).filter((m: Match) => m.status !== 'FINISHED')];
+  const seen = new Set<number>();
+  return {
+    team: team(t),
+    league: code,
+    color: t.color ? `#${t.color}` : undefined,
+    standing: t.standingSummary,
+    record: Number.isFinite(w) ? { won: w, drawn: d, lost: l } : undefined,
+    results: done.sort((a: Match, b: Match) => b.utcDate.localeCompare(a.utcDate)),
+    fixtures: upcoming
+      .filter((m: Match) => !seen.has(m.id) && seen.add(m.id))
+      .sort((a: Match, b: Match) => a.utcDate.localeCompare(b.utcDate)),
+    squad: (roster?.athletes ?? []).map(
+      (a: Json): SquadPlayer => ({
+        id: num(a.id),
+        name: a.displayName ?? a.fullName ?? '?',
+        jersey: a.jersey ?? undefined,
+        age: typeof a.age === 'number' ? a.age : undefined,
+        nationality: a.citizenship ?? undefined,
+        position: POSITIONS[a.position?.abbreviation as string] ?? 'MID',
+      }),
+    ),
+  };
 }

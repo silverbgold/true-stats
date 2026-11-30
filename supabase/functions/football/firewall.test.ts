@@ -17,6 +17,10 @@ test('allows the ESPN feeds the app uses', () => {
     'https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings',
     'https://site.web.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/statistics',
     'https://sports.core.api.espn.com/v2/sports/soccer/leagues/bra.1/seasons/2026/types/1/athletes/268476/statistics',
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819',
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/schedule',
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/schedule?fixture=true',
+    'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/roster',
   ]) {
     assert.equal(reason(req(u)), 'allowed', u);
   }
@@ -39,6 +43,8 @@ test('blocks unknown, duplicate and malformed upstream parameters', () => {
   assert.equal(reason(req(`${SB}?dates=2027-01-01`)), 'invalid:dates');
   assert.equal(reason(req(`${SB}?dates=20270101-20270601`)), 'invalid:dates');
   assert.equal(reason(req(`${SB}?limit=9999`)), 'invalid:limit');
+  assert.equal(reason(req('https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/819/schedule?fixture=1')), 'invalid:fixture');
+  assert.equal(reason(req('https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/teams/abc')), 'target-path');
 });
 
 test('only the u parameter is accepted on the proxy itself', () => {

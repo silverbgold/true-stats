@@ -7,7 +7,7 @@ import { localeTag, useI18n } from '../../src/i18n';
 import { leagueByCode } from '../../src/leagues';
 import { colors, radius, space } from '../../src/theme';
 import { Match } from '../../src/types';
-import { Card, Crest, DemoBanner, ErrorBox, Loading, MatchRow, s as ui } from '../../src/ui';
+import { Card, Crest, DemoBanner, ErrorBox, Loading, MatchRow, s as ui, TeamLink } from '../../src/ui';
 
 type Tab = 'table' | 'matches' | 'scorers';
 
@@ -60,8 +60,10 @@ function TableView({ code }: { code: string }) {
                 <Pressable onPress={() => fav.toggleTeam(r.team.id)} hitSlop={8}>
                   <Text style={{ color: fav.isFavTeam(r.team.id) ? colors.gold : colors.muted, fontSize: 15 }}>{fav.isFavTeam(r.team.id) ? '★' : '☆'}</Text>
                 </Pressable>
-                <Crest team={r.team} size={18} />
-                <Text style={[styles.cell, { flexShrink: 1 }]} numberOfLines={1}>{r.team.shortName ?? r.team.name}</Text>
+                <TeamLink team={r.team} league={code} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), flexShrink: 1 }}>
+                  <Crest team={r.team} size={18} />
+                  <Text style={[styles.cell, { flexShrink: 1 }]} numberOfLines={1}>{r.team.shortName ?? r.team.name}</Text>
+                </TeamLink>
               </View>
               {[r.playedGames, r.won, r.draw, r.lost, r.goalDifference].map((v, i) => (
                 <Text key={i} style={[styles.num, styles.cell]}>{i === 4 && v > 0 ? `+${v}` : v}</Text>

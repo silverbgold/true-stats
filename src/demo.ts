@@ -1,7 +1,7 @@
 // Demo data so the app runs before the live feed is connected.
 // Club names are real; every number and player name is generated and NOT real.
 import { LEAGUES } from './leagues';
-import { Match, Scorer, TableRow, Team } from './types';
+import { Match, Scorer, SquadPlayer, TableRow, Team, TeamProfile } from './types';
 
 const CLUBS: Record<string, string[]> = {
   BSA: ['Flamengo', 'Palmeiras', 'São Paulo', 'Corinthians', 'Fluminense', 'Botafogo', 'Grêmio', 'Internacional', 'Atlético Mineiro', 'Cruzeiro', 'Vasco da Gama', 'Bahia'],
@@ -97,4 +97,30 @@ export function demoMatches(codes: string[]): Match[] {
     }
   });
   return out.sort((a, b) => a.utcDate.localeCompare(b.utcDate));
+}
+
+export function demoTeam(code: string, id: number): TeamProfile {
+  const t = teams(code).find((x) => x.id === id) ?? teams(code)[0];
+  const row = demoStandings(code).find((r) => r.team.id === t.id);
+  const all = demoMatches([code]).filter((m) => m.homeTeam.id === t.id || m.awayTeam.id === t.id);
+  const r = rng(t.id);
+  const squad: SquadPlayer[] = (['GK', 'GK', 'DEF', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'MID', 'MID', 'FWD', 'FWD', 'FWD', 'FWD'] as const).map(
+    (position, i) => ({
+      id: t.id * 100 + i,
+      name: `${FIRST[(i + t.id) % FIRST.length]} ${LAST[(i * 7 + t.id) % LAST.length]}`,
+      jersey: String(i + 1),
+      age: 18 + Math.floor(r() * 16),
+      nationality: code === 'BSA' ? 'Brasil' : 'Demo',
+      position,
+    }),
+  );
+  return {
+    team: t,
+    league: code,
+    standing: row ? `#${row.position} · ${code}` : undefined,
+    record: row ? { won: row.won, drawn: row.draw, lost: row.lost } : undefined,
+    results: all.filter((m) => m.status === 'FINISHED').reverse(),
+    fixtures: all.filter((m) => m.status !== 'FINISHED'),
+    squad,
+  };
 }

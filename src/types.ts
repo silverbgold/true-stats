@@ -45,3 +45,23 @@ export type Scorer = {
   penalties: number | null;
   minutes?: number | null;
 };
+
+export type SquadPlayer = {
+  id: number;
+  name: string;
+  jersey?: string;
+  age?: number;
+  nationality?: string;
+  position: 'GK' | 'DEF' | 'MID' | 'FWD';
+};
+
+export type TeamProfile = {
+  team: Team;
+  league: string; // True Stats league code
+  color?: string;
+  standing?: string; // e.g. "1st in Brazilian Serie A"
+  record?: { won: number; drawn: number; lost: number };
+  results: Match[]; // newest first
+  fixtures: Match[]; // soonest first
+  squad: SquadPlayer[];
+};

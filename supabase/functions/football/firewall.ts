@@ -30,6 +30,9 @@ export type Verdict =
 const UPSTREAMS: { host: string; path: RegExp; params: string[] }[] = [
   { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/scoreboard$/, params: ['dates', 'limit'] },
   { host: 'site.api.espn.com', path: /^\/apis\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/standings$/, params: [] },
+  { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/teams\/\d{1,10}$/, params: [] },
+  { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/teams\/\d{1,10}\/schedule$/, params: ['fixture'] },
+  { host: 'site.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/teams\/\d{1,10}\/roster$/, params: [] },
   { host: 'site.web.api.espn.com', path: /^\/apis\/site\/v2\/sports\/soccer\/[a-z0-9.]{3,20}\/statistics$/, params: [] },
   {
     host: 'sports.core.api.espn.com',
@@ -41,6 +44,7 @@ const UPSTREAMS: { host: string; path: RegExp; params: string[] }[] = [
 const VALIDATORS: Record<string, (v: string) => boolean> = {
   dates: (v) => /^\d{8}(-\d{8})?$/.test(v) && rangeDays(v) <= 31,
   limit: (v) => /^\d{1,3}$/.test(v) && +v >= 1 && +v <= 500,
+  fixture: (v) => v === 'true',
 };
 
 function rangeDays(v: string): number {
